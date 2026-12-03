@@ -1,0 +1,323 @@
+/*
+  Browser-side data layer. Same functions the screens always used, now backed by:
+  - Better Auth (email/password + Google) for logins
+  - the Next.js API (/api/...) on MongoDB, which checks every request
+  - Server-Sent Events from Redis for live updates
+*/
+import { createAuthClient } from "better-auth/react";
+
+export const authClient = createAuthClient();
+export const backendConfigured = true; // there's always a real backend now (kept for older screens)
+
+/* ---------------- request helper ---------------- */
+export async function api(path, { method = "GET", body, raw, headers } = {}) {
+  const res = await fetch(path, {
+    method,
+    credentials: "same-origin",
+    headers: raw ? headers : body !== undefined ? { "Content-Type": "application/json", ...headers } : headers,
+    body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined)
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+/* ---------------- live updates (Server-Sent Events) ---------------- */
+/** subscribe({ app: id } | { call: id } | { hosts: 1 }, (event) => …) → stop() */
+export function subscribe(params, onEvent) {
+  const qs = new URLSearchParams(params).toString();
+  const es = new EventSource(`/api/stream?${qs}`);
+  const handler = (e) => {
+    try { onEvent(JSON.parse(e.data), e.type); } catch { /* ignore malformed */ }
+  };
+  for (const type of ["app", "call", "hosts"]) es.addEventListener(type, handler);
+  // after a reconnect, anything sent while disconnected was missed: tell the screen to re-check
+  let connected = false;
+  es.addEventListener("ready", () => {
+    if (connected) onEvent({ type: "resync" }, "ready");
+    connected = true;
+  });
+  return () => es.close();
+}
+
+/* ---------------- settings ---------------- */
+let configPromise = null;
+export const getConfig = () => (configPromise ??= api("/api/config").catch(() => ({ google: false, recordingsCloud: false })));
+
+/* ---------------- auth state listeners (header, pages) ---------------- */
+const listeners = new Set();
+let cached; // undefined = unknown, null = logged out, { user, profile }
+function emitAuth() {
+  cached = undefined;
+  listeners.forEach((fn) => fn());
+}
+export function onAuthChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+async function me() {
+  if (cached !== undefined) return cached;
+  const data = await api("/api/me");
+  cached = data.user ? data : null;
+  return cached;
+}
+
+export const STATUSES = [
+  ["new", "New"],
+  ["reviewed", "Reviewed"],
+  ["shortlisted", "Shortlisted"],
+  ["invited", "Invited"],
+  ["scheduled", "Scheduled"],
+  ["declined", "Declined"]
+];
+
+export const GUEST_STATUS = {
+  new: "Received",
+  reviewed: "Under review",
+  shortlisted: "Under review",
+  invited: "Invited",
+  scheduled: "Recording scheduled",
+  declined: "Closed"
+};
+
+export const PROFILE_FIELDS = ["full_name", "phone", "location", "role", "institution", "field", "profile_link"];
+
+/* ---------------- accounts ---------------- */
+const authError = (error, fallback) => new Error(error?.message || fallback);
+
+/** The logged-in account: { id, email, name, role, isHost } or null */
+export async function getUser() {
+  const d = await me().catch(() => null);
+  return d ? { ...d.user, isHost: d.user.role === "host" } : null;
+}
+
+export async function guestSignUp({ name, email, password }) {
+  const { error } = await authClient.signUp.email({ name: name.trim(), email: email.trim().toLowerCase(), password });
+  if (error) {
+    throw authError(error, "Couldn't create the account.");
+  }
+  emitAuth();
+  return { needsConfirmation: false };
+}
+
+export async function guestSignIn(email, password) {
+  const { error } = await authClient.signIn.email({ email: email.trim().toLowerCase(), password });
+  if (error) throw authError(error.status === 401 ? { message: "Wrong email or password." } : error, "Couldn't log in.");
+  emitAuth();
+}
+
+/** Continue with Google; comes back to `returnTo` afterwards */
+export async function signInWithGoogle(returnTo = window.location.pathname) {
+  const { error } = await authClient.signIn.social({ provider: "google", callbackURL: returnTo });
+  if (error) throw authError(error, "Couldn't start Google login.");
+}
+
+export async function guestSignOut() {
+  await authClient.signOut();
+  emitAuth();
+}
+
+export async function getMyProfile() {
+  const d = await me();
+  return d?.profile ?? null;
+}
+
+export async function updateMyProfile(patch) {
+  const body = {};
+  for (const f of PROFILE_FIELDS) if (f in patch) body[f] = patch[f] ?? "";
+  const { profile } = await api("/api/me", { method: "PATCH", body });
+  if (cached) cached = { ...cached, profile };
+  return profile;
+}
+
+/* ---------------- applications ---------------- */
+/** Turn the guest form's data + parsed CV into the API's shape */
+export function toRecord(data, cv) {
+  const s = (v) => (v == null ? "" : String(v).trim());
+  return {
+    name: s(data.name),
+    phone: s(data.phone),
+    location: s(data.location),
+    role: s(data.role),
+    institution: s(data.institution),
+    field: s(data.field),
+    topic: s(data.topic),
+    story: s(data.story),
+    themes: s(data.themes) ? s(data.themes).split(/\s*,\s*/).filter(Boolean) : [],
+    format: s(data.format),
+    available_from: s(data.available_from),
+    preferred_time: s(data.preferred_time),
+    profile_link: s(data.profile_link),
+    referral: s(data.referral),
+    experience: s(data.experience),
+    consent: data.consent === "on" || data.consent === true,
+    cv_text: data.cv ? String(data.cv).slice(0, 60000) : "",
+    cv_json: cv || null
+  };
+}
+
+export async function saveApplication(record) {
+  const { application } = await api("/api/applications", { method: "POST", body: record });
+  emitAuth(); // profile was updated too
+  return { id: application.id, where: "database" };
+}
+
+/** The guest's own applications (with unread host messages) */
+export async function myApplications() {
+  const { applications } = await api("/api/applications");
+  return applications;
+}
+
+/* ---------------- hosts ---------------- */
+export async function currentHost() {
+  const u = await getUser();
+  return u?.isHost ? { email: u.email, name: u.name } : null;
+}
+
+export async function signIn(email, password) {
+  await guestSignIn(email, password);
+  const u = await getUser();
+  if (!u?.isHost) {
+    await guestSignOut();
+    throw new Error("This account isn't a host account, so it can't open the dashboard.");
+  }
+  return { email: u.email };
+}
+
+export const signOut = guestSignOut;
+
+/** All applications for hosts, with private notes and unread guest messages */
+export async function listApplications() {
+  const { applications } = await api("/api/applications");
+  return applications;
+}
+
+export async function updateApplication(id, patch) {
+  const body = {};
+  if (patch.status) body.status = patch.status;
+  if (patch.read_at) body.read = true;
+  if (!Object.keys(body).length) return; // read receipts go through markRead()
+  await api(`/api/applications/${id}`, { method: "PATCH", body });
+}
+
+export async function saveNotes(id, notes) {
+  await api(`/api/applications/${id}/notes`, { method: "PUT", body: { notes } });
+}
+
+export async function deleteApplication(id) {
+  await api(`/api/applications/${id}`, { method: "DELETE" });
+}
+
+/* ---------------- chat ---------------- */
+export async function listMessages(appId) {
+  const { messages } = await api(`/api/applications/${appId}/messages`);
+  return messages;
+}
+
+export async function sendMessage(appId, body) {
+  const text = body.trim();
+  if (!text) return;
+  await api(`/api/applications/${appId}/messages`, { method: "POST", body: { body: text } });
+}
+
+export async function proposeDate(appId, isoDate, note) {
+  await api(`/api/applications/${appId}/proposals`, { method: "POST", body: { proposed_at: isoDate, note: note || "" } });
+}
+
+export async function withdrawProposal(messageId) {
+  await api(`/api/messages/${messageId}`, { method: "PATCH", body: { action: "withdraw" } });
+}
+
+export async function respondToProposal(messageId, accept) {
+  await api(`/api/messages/${messageId}`, { method: "PATCH", body: { action: "respond", accept } });
+}
+
+export async function markRead(appId) {
+  await api(`/api/applications/${appId}/read`, { method: "POST" });
+}
+
+/* ---------------- episode questions ---------------- */
+export const isFinalised = (doc) => Boolean(doc?.host_approved_at && doc?.guest_approved_at);
+
+export async function getQuestionDoc(appId) {
+  const { doc } = await api(`/api/applications/${appId}/questions`);
+  return doc;
+}
+
+/** { ok: true, doc } or { conflict: true, doc } */
+export async function saveQuestionDoc(appId, html, expectedVersion) {
+  try {
+    const { doc } = await api(`/api/applications/${appId}/questions`, {
+      method: "PUT",
+      body: { html: String(html || ""), expected_version: expectedVersion ?? null }
+    });
+    return { ok: true, doc };
+  } catch (err) {
+    if (err.status === 409) return { conflict: true, doc: err.data?.doc ?? null };
+    throw err;
+  }
+}
+
+export async function setQuestionApproval(appId, approve, expectedVersion) {
+  try {
+    const { doc } = await api(`/api/applications/${appId}/questions`, {
+      method: "POST",
+      body: { approve, expected_version: expectedVersion }
+    });
+    return { ok: true, doc };
+  } catch (err) {
+    if (err.status === 409) return { conflict: true, doc: err.data?.doc ?? null };
+    throw err;
+  }
+}
+
+/* ---------------- recording room ---------------- */
+/** { app, me: { name, role } } — throws Error("LOGIN") / Error("NOT_ALLOWED") */
+export async function getCallInfo(appId) {
+  try {
+    return await api(`/api/call/${encodeURIComponent(appId)}`);
+  } catch (err) {
+    if (err.status === 401) throw new Error("LOGIN");
+    if (err.status === 404 || err.status === 403) throw new Error("NOT_ALLOWED");
+    throw err;
+  }
+}
+
+export async function sendSignal(appId, msg) {
+  await api(`/api/call/${encodeURIComponent(appId)}/signal`, { method: "POST", body: msg });
+}
+
+/* ---------------- cloud recordings (Cloudflare R2) ---------------- */
+export async function startCloudRecording({ application_id, kind, mime, started_at }) {
+  const { recording } = await api("/api/recordings", { method: "POST", body: { application_id, kind, mime, started_at } });
+  return recording;
+}
+
+/** One recording piece: get a signed link, send the bytes straight to storage, then tell the server it arrived */
+export async function uploadRecordingPart(recordingId, partNumber, blob, isLast) {
+  const path = `/api/recordings/${recordingId}/parts/${partNumber}`;
+  const { url } = await api(path, { method: "POST", body: {} });
+  const res = await fetch(url, { method: "PUT", body: blob });
+  if (!res.ok) throw Object.assign(new Error(`storage refused the piece (${res.status})`), { status: res.status });
+  return api(path, { method: "PUT", body: { size: blob.size, last: !!isLast } });
+}
+
+export async function completeCloudRecording(recordingId, durationMs) {
+  return api(`/api/recordings/${recordingId}/complete`, { method: "POST", body: { duration_ms: Math.round(durationMs || 0) } });
+}
+
+export async function listCloudRecordings(appId) {
+  return api(`/api/recordings?application_id=${encodeURIComponent(appId)}`);
+}
+
+export async function deleteCloudRecording(recordingId) {
+  await api(`/api/recordings/${recordingId}`, { method: "DELETE" });
+}
+
+export const cloudRecordingDownloadUrl = (recordingId) => `/api/recordings/${recordingId}`;

@@ -1,0 +1,41 @@
+/* Fixed site settings (links, tagline). Episodes, insights and hosts live in MongoDB (see scripts/seed.ts). */
+export const SITE_CONFIG = {
+  title: "The Accidental PhDs",
+  tagline:
+    "Three people, three countries, and one long Zoom call. Three PhDs talking about research, science, grad school, and everything in between.",
+  logo: "/images/logo.png",
+  youtubeChannel: "https://www.youtube.com/channel/UC8jD_TYC5FNegsiN1CFSXUg",
+  spotify: "",
+  instagram: "https://www.instagram.com/the_accidental_phds",
+  linkedin: "https://www.linkedin.com/company/the-accidental-phds/",
+  facebook: "https://www.facebook.com/share/1AWN9jmq3j/",
+  telegram: "https://t.me/+nBE2gXCaEq9iZmRl",
+  email: ""
+};
+
+export interface Episode {
+  number: number;
+  label?: string;
+  title: string;
+  guest: string;
+  description: string;
+  releaseDate: string; // YYYY-MM-DD, or "" for "date TBA"
+  youtubeUrl: string;
+  duration: string;
+  tags: string[];
+}
+export interface Insight {
+  topic: string;
+  title: string;
+  text: string;
+  episode: number;
+}
+export interface Host {
+  name: string;
+  display_name: string;
+  role: string;
+  location: string;
+  bio: string;
+  photo: string;
+  order: number;
+}

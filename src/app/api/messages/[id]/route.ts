@@ -1,0 +1,47 @@
+import { ApiError, notFound, readJson, requireUser, route } from "@/lib/api";
+import { col, getApplicationFor } from "@/lib/data";
+import { publish } from "@/lib/realtime";
+import { proposalActionSchema } from "@/lib/validation";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+/**
+ * Recording-time proposals:
+ *  - host:  { action: "withdraw" }
+ *  - guest: { action: "respond", accept }  → accepting confirms the date and marks the application "scheduled"
+ */
+export const PATCH = route<Ctx>(async (req, ctx) => {
+  const user = await requireUser(req);
+  const { id } = await ctx.params;
+  const input = await readJson(req, proposalActionSchema);
+  const msg = await col.messages().findOne({ _id: id });
+  if (!msg || msg.kind !== "proposal") throw notFound("Proposal not found");
+  const app = await getApplicationFor(user, msg.application_id);
+
+  if (input.action === "withdraw") {
+    if (user.role !== "host") throw new ApiError(403, "Only hosts can withdraw a proposal");
+  } else if (user.role !== "guest" || app.user_id !== user.id) {
+    throw new ApiError(403, "Only the guest can answer a proposal");
+  }
+
+  const newStatus = input.action === "withdraw" ? "withdrawn" : input.accept ? "accepted" : "declined";
+  // only a still-open proposal can change (two clicks at once can't both win)
+  const updated = await col.messages().findOneAndUpdate(
+    { _id: id, proposal_status: "pending" },
+    { $set: { proposal_status: newStatus } },
+    { returnDocument: "after" }
+  );
+  if (!updated) throw new ApiError(409, "This proposal is no longer open.");
+
+  if (newStatus === "accepted") {
+    await col.messages().updateMany(
+      { application_id: app._id, kind: "proposal", proposal_status: "pending" },
+      { $set: { proposal_status: "withdrawn" } }
+    );
+    await col.applications().updateOne({ _id: app._id }, { $set: { recording_at: msg.proposed_at, status: "scheduled" } });
+    await publish(`app:${app._id}`, { type: "scheduled", recording_at: msg.proposed_at });
+    await publish("hosts", { type: "scheduled", application_id: app._id });
+  }
+  await publish(`app:${app._id}`, { type: "proposal", id, status: newStatus });
+  return Response.json({ ok: true, status: newStatus });
+});

@@ -1,0 +1,197 @@
+/*
+  Peer-to-peer video mesh for up to ~4 people (3 hosts + 1 guest).
+  Every participant connects directly to every other one (WebRTC), using the
+  "perfect negotiation" pattern so simultaneous joins don't clash.
+
+  ICE servers: Google's public STUN, plus an optional TURN relay from env vars
+  (NEXT_PUBLIC_TURN_URLS comma-separated, NEXT_PUBLIC_TURN_USERNAME, NEXT_PUBLIC_TURN_CREDENTIAL) for strict networks.
+*/
+
+export function iceServers() {
+  const servers = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+  const urls = process.env.NEXT_PUBLIC_TURN_URLS;
+  if (urls) {
+    servers.push({
+      urls: urls.split(",").map((u) => u.trim()).filter(Boolean),
+      username: process.env.NEXT_PUBLIC_TURN_USERNAME,
+      credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL
+    });
+  }
+  return servers;
+}
+
+export class Mesh {
+  /**
+   * me: { id, name, role, mic, cam, screen }
+   * signal: { send(msg) }
+   * onChange(peers[]): peers = [{ id, info, stream, connection }]
+   * onEvent(msg): app-level messages (recording state, questions...)
+   */
+  constructor({ me, signal, localStream, onChange, onEvent }) {
+    this.me = me;
+    this.signal = signal;
+    this.localStream = localStream;
+    this.onChange = onChange;
+    this.onEvent = onEvent;
+    this.peers = new Map();
+    this.closed = false;
+  }
+
+  start() {
+    this.signal.send({ type: "hello", info: this.me });
+  }
+
+  emit() {
+    if (this.closed) return;
+    this.onChange(
+      [...this.peers.values()].map((p) => ({ id: p.id, info: p.info, stream: p.stream, connection: p.pc.connectionState }))
+    );
+  }
+
+  /** Tell everyone something (state changes, recording, questions…) */
+  broadcast(msg) {
+    this.signal.send(msg);
+  }
+
+  updateMe(patch) {
+    this.me = { ...this.me, ...patch };
+    this.signal.send({ type: "state", info: this.me });
+  }
+
+  async handle(msg) {
+    if (this.closed) return;
+    switch (msg.type) {
+      case "hello":
+        this.ensurePeer(msg.from, msg.info);
+        this.signal.send({ type: "here", to: msg.from, info: this.me });
+        if (!msg.resync) this.onEvent?.({ ...msg, type: "joined" });
+        break;
+      case "resync":
+        // our live connection dropped for a moment: say hello again so anyone who joined meanwhile finds us
+        this.signal.send({ type: "hello", info: this.me, resync: true });
+        break;
+      case "here":
+        this.ensurePeer(msg.from, msg.info);
+        break;
+      case "state": {
+        const p = this.peers.get(msg.from);
+        if (p) { p.info = msg.info; this.emit(); }
+        break;
+      }
+      case "desc":
+        await this.onDescription(msg.from, msg.description, msg.info);
+        break;
+      case "ice":
+        await this.onIce(msg.from, msg.candidate);
+        break;
+      case "bye":
+        this.removePeer(msg.from);
+        break;
+      default:
+        this.onEvent?.(msg);
+    }
+  }
+
+  ensurePeer(id, info) {
+    let p = this.peers.get(id);
+    if (p) {
+      if (info) p.info = info;
+      this.emit();
+      return p;
+    }
+    const pc = new RTCPeerConnection({ iceServers: iceServers() });
+    p = { id, info: info || { name: "…" }, pc, stream: null, makingOffer: false, ignoreOffer: false, polite: this.me.id > id, failTimer: null };
+    this.peers.set(id, p);
+
+    this.localStream.getTracks().forEach((t) => pc.addTrack(t, this.localStream));
+
+    pc.onnegotiationneeded = async () => {
+      try {
+        p.makingOffer = true;
+        await pc.setLocalDescription();
+        this.signal.send({ type: "desc", to: id, description: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }, info: this.me });
+      } catch (e) {
+        console.warn("negotiation", e);
+      } finally {
+        p.makingOffer = false;
+      }
+    };
+    pc.onicecandidate = ({ candidate }) => {
+      if (candidate) this.signal.send({ type: "ice", to: id, candidate: candidate.toJSON() });
+    };
+    pc.ontrack = ({ track, streams }) => {
+      p.stream = streams[0] || new MediaStream([track]);
+      this.emit();
+    };
+    pc.onconnectionstatechange = () => {
+      clearTimeout(p.failTimer);
+      if (pc.connectionState === "failed") pc.restartIce();
+      if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
+        // give the network 20 s to come back before removing the tile
+        p.failTimer = setTimeout(() => {
+          if (pc.connectionState !== "connected") this.removePeer(id);
+        }, 20000);
+      }
+      this.emit();
+    };
+    this.emit();
+    return p;
+  }
+
+  async onDescription(from, description, info) {
+    const p = this.ensurePeer(from, info);
+    const pc = p.pc;
+    try {
+      const collision = description.type === "offer" && (p.makingOffer || pc.signalingState !== "stable");
+      p.ignoreOffer = !p.polite && collision;
+      if (p.ignoreOffer) return;
+      await pc.setRemoteDescription(description);
+      if (description.type === "offer") {
+        await pc.setLocalDescription();
+        this.signal.send({ type: "desc", to: from, description: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }, info: this.me });
+      }
+    } catch (e) {
+      console.warn("description", e);
+    }
+  }
+
+  async onIce(from, candidate) {
+    const p = this.peers.get(from);
+    if (!p) return;
+    try {
+      await p.pc.addIceCandidate(candidate);
+    } catch (e) {
+      if (!p.ignoreOffer) console.warn("ice", e);
+    }
+  }
+
+  /** Swap the outgoing camera track (screen sharing, device change) */
+  async replaceVideoTrack(track) {
+    for (const p of this.peers.values()) {
+      const sender = p.pc.getSenders().find((s) => s.track && s.track.kind === "video");
+      if (sender) await sender.replaceTrack(track).catch(() => {});
+      else p.pc.addTrack(track, this.localStream); // joined without a camera: add video now (renegotiates)
+    }
+  }
+
+  removePeer(id) {
+    const p = this.peers.get(id);
+    if (!p) return;
+    clearTimeout(p.failTimer);
+    try { p.pc.close(); } catch { /* already closed */ }
+    this.peers.delete(id);
+    this.onEvent?.({ type: "left", from: id, info: p.info });
+    this.emit();
+  }
+
+  close() {
+    if (this.closed) return;
+    try { this.signal.send({ type: "bye" }); } catch { /* channel gone */ }
+    this.closed = true;
+    for (const p of this.peers.values()) {
+      clearTimeout(p.failTimer);
+      try { p.pc.close(); } catch { /* already closed */ }
+    }
+    this.peers.clear();
+  }
+}

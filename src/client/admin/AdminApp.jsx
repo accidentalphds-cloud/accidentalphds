@@ -1,0 +1,458 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState, Suspense, lazy } from "react";
+import { SITE_CONFIG } from "../data/siteData.js";
+import CvPreview from "../components/CvPreview.jsx";
+import ChatThread, { Avatar } from "../chat/ChatThread.jsx";
+import GoogleButton from "../components/GoogleButton.jsx";
+import useConfirm from "../components/useConfirm.jsx";
+// the Word-style editor is large, so it's only downloaded when the Questions tab is opened
+const QuestionsDoc = lazy(() => import("../questions/QuestionsDoc.jsx"));
+import { fmtWhen } from "../chat/time.js";
+import CalendarMenu from "../chat/CalendarMenu.jsx";
+import { CloudRecordings, SavedRecordings } from "../call/SavedRecordings.jsx";
+import {
+  STATUSES, backendConfigured, currentHost, deleteApplication, listApplications, saveNotes, signIn, signOut, subscribe, updateApplication
+} from "./backend.js";
+
+const statusLabel = Object.fromEntries(STATUSES);
+const fmtDateTime = (iso) =>
+  new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+const fmtShort = (iso) => {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString([], { day: "numeric", month: "short" });
+};
+
+const safeUrl = (u) => {
+  try {
+    const url = new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`);
+    return /^https?:$/.test(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+};
+
+/* ---------------- login ---------------- */
+function Login({ onLogin }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      onLogin(await signIn(email.trim(), password));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="admin-login-wrap">
+      <form className="admin-login" onSubmit={submit}>
+        {SITE_CONFIG.logo && <img src={SITE_CONFIG.logo} alt="" className="admin-login-logo" />}
+        <h1>Host login</h1>
+        <p className="admin-muted">Sign in to read guest applications.</p>
+        <GoogleButton returnTo="/admin" />
+        {!backendConfigured && (
+          <p className="admin-demo">
+            <strong>Demo mode.</strong> No database is connected yet, so any email and password will work, and you'll
+            see applications saved in this browser only.
+          </p>
+        )}
+        <label className="field">
+          <span>Email</span>
+          <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Password</span>
+          <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+        <Link href="/" className="admin-back">← Back to the website</Link>
+      </form>
+    </div>
+  );
+}
+
+/* ---------------- one application ---------------- */
+function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
+  const [status, setStatus] = useState(app.status);
+  const [notes, setNotes] = useState(app.host_notes || "");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [showRawCv, setShowRawCv] = useState(false);
+  const [tab, setTab] = useState(app.unread > 0 ? "chat" : "application");
+
+  useEffect(() => {
+    setStatus(app.status);
+    setNotes(app.host_notes || "");
+    setSaved(false);
+    setShowRawCv(false);
+  }, [app.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dirty = status !== app.status || notes !== (app.host_notes || "");
+  const save = async () => {
+    setSaving(true);
+    try {
+      if (status !== app.status) await onChange(app.id, { status });
+      if (notes !== (app.host_notes || "")) await onSaveNotes(app.id, notes || null);
+      setSaved(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const profile = app.profile_link && safeUrl(app.profile_link);
+  const facts = [
+    ["Current role", app.role],
+    ["Institution", app.institution],
+    ["Field of research", app.field],
+    ["Location", app.location],
+    ["Recording format", app.format],
+    ["Available from", app.available_from],
+    ["Preferred time", app.preferred_time],
+    ["Been on a podcast before", app.experience],
+    ["Heard about us via", app.referral]
+  ].filter(([, v]) => v);
+  // stored as a list; older records may have a comma-separated string
+  const themes = (Array.isArray(app.themes) ? app.themes : String(app.themes || "").split(",")).map((t) => t.trim()).filter(Boolean);
+
+  return (
+    <article className="admin-detail">
+      <button className="admin-back-mobile btn btn-ghost btn-xs" onClick={onBack}>← All applications</button>
+      <header className="admin-detail-head">
+        <div>
+          <h2>{app.name}</h2>
+          <p className="admin-muted">Applied {fmtDateTime(app.created_at)}</p>
+          <button className="btn btn-primary btn-xs admin-call-btn" onClick={() => window.open(`/call/${app.id}`, "_blank")}>
+            🎥 Open recording room
+          </button>
+          <div className="admin-contact">
+            <a href={`mailto:${app.email}`}>✉ {app.email}</a>
+            {app.phone && <a href={`tel:${app.phone.replace(/[^\d+]/g, "")}`}>☎ {app.phone}</a>}
+            {profile && <a href={profile} target="_blank" rel="noopener noreferrer nofollow">↗ Profile link</a>}
+          </div>
+        </div>
+        <div className="admin-review">
+          <label className="field">
+            <span>Status</span>
+            <select value={status} onChange={(e) => { setStatus(e.target.value); setSaved(false); }}>
+              {STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Private host notes</span>
+            <textarea rows={3} value={notes} onChange={(e) => { setNotes(e.target.value); setSaved(false); }} placeholder="Only hosts can see these" />
+          </label>
+          <div className="admin-review-actions">
+            <button className="btn btn-primary btn-xs" onClick={save} disabled={!dirty || saving}>
+              {saving ? "Saving…" : saved && !dirty ? "Saved ✓" : "Save"}
+            </button>
+            <button className="btn btn-ghost btn-xs admin-danger" onClick={() => onDelete(app)}>Delete</button>
+          </div>
+        </div>
+      </header>
+
+      <div className="admin-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>
+          💬 Chat {app.unread > 0 && tab !== "chat" && <span className="unread-dot">{app.unread}</span>}
+        </button>
+        <button role="tab" aria-selected={tab === "questions"} className={tab === "questions" ? "active" : ""} onClick={() => setTab("questions")}>
+          📝 Questions
+        </button>
+        <button role="tab" aria-selected={tab === "application"} className={tab === "application" ? "active" : ""} onClick={() => setTab("application")}>
+          📄 Application &amp; CV
+        </button>
+        <button role="tab" aria-selected={tab === "recordings"} className={tab === "recordings" ? "active" : ""} onClick={() => setTab("recordings")}>
+          🎬 Recordings
+        </button>
+      </div>
+
+      {tab === "recordings" && (
+        <div className="admin-recordings">
+          <CloudRecordings appId={app.id} />
+          <SavedRecordings
+            appId={app.id}
+            info={{ app: { name: app.name } }}
+            title="On this computer"
+            emptyText="No copies on this computer. Each host's browser keeps its own copy of what it recorded."
+          />
+        </div>
+      )}
+
+      {tab === "chat" && (
+        <ChatThread
+          appId={app.id}
+          role="host"
+          title={app.name}
+          subtitle={[app.role, app.institution].filter(Boolean).join(" · ") || app.email}
+          avatar={<Avatar name={app.name} size={40} />}
+          banner={app.recording_at ? (
+            <>
+              <span>📌 Recording confirmed: <strong>{fmtWhen(app.recording_at)}</strong></span>
+              <CalendarMenu
+                start={app.recording_at}
+                title={`Podcast recording with ${app.name}`}
+                description={`The Accidental PhDs recording.
+Topic: ${app.topic}
+Recording room: ${window.location.origin}/call/${app.id}`}
+              />
+            </>
+          ) : null}
+          otherLastReadAt={app.guest_last_read_at}
+          myLastReadAt={app.host_last_read_at}
+          onChanged={onRefresh}
+          emptyHint={`No messages yet. Say hello to {app.name.split(" ")[0]}, or tap the calendar button to propose a recording time.`}
+        />
+      )}
+
+      {tab === "questions" && <Suspense fallback={<div className="qd-loading">Opening the questions…</div>}><QuestionsDoc appId={app.id} role="host" guestName={app.name} /></Suspense>}
+
+      {tab === "application" && (
+        <>
+        {facts.length > 0 && (
+          <dl className="admin-facts">
+            {facts.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
+        {themes.length > 0 && (
+          <div className="admin-block">
+            <h3>Comfortable discussing</h3>
+            <ul className="admin-tags">{themes.map((t) => <li key={t}>{t}</li>)}</ul>
+          </div>
+        )}
+        <div className="admin-block">
+          <h3>What they'd like to talk about</h3>
+          <p className="admin-text">{app.topic}</p>
+        </div>
+        {app.story && (
+          <div className="admin-block">
+            <h3>Their "accidental" story</h3>
+            <p className="admin-text">{app.story}</p>
+          </div>
+        )}
+
+        <div className="admin-block">
+          <div className="admin-block-head">
+            <h3>CV</h3>
+            {app.cv_text && app.cv_json && (
+              <button className="btn btn-ghost btn-xs" onClick={() => setShowRawCv((s) => !s)}>
+                {showRawCv ? "Show formatted" : "Show as plain text"}
+              </button>
+            )}
+          </div>
+          {!app.cv_json && !app.cv_text && <p className="admin-muted">No CV was uploaded with this application.</p>}
+          {app.cv_json && !showRawCv && <CvPreview cv={app.cv_json} />}
+          {app.cv_text && (showRawCv || !app.cv_json) && <pre className="admin-cv-text">{app.cv_text}</pre>}
+        </div>
+        </>
+      )}
+    </article>
+  );
+}
+
+/* ---------------- dashboard ---------------- */
+function Dashboard({ host, onSignOut }) {
+  const [confirmDialog, ask] = useConfirm();
+  const [apps, setApps] = useState(null);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [selectedId, setSelectedId] = useState(null);
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      setApps(await listApplications());
+    } catch (err) {
+      setError(`Couldn't load applications: ${err.message}`);
+      setApps([]);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+  // live updates (Redis) for new applications and messages, plus a slow backup check
+  useEffect(() => {
+    const t = setInterval(() => document.visibilityState === "visible" && load(), 60000); // backup
+    const stop = subscribe({ hosts: 1 }, () => load()); // live: new applications, guest messages, accepted dates
+    return () => { clearInterval(t); stop(); };
+  }, [load]);
+
+  const counts = useMemo(() => {
+    const c = { all: apps?.length || 0 };
+    for (const [s] of STATUSES) c[s] = (apps || []).filter((a) => a.status === s).length;
+    return c;
+  }, [apps]);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const activity = (a) => (a.last?.created_at > a.created_at ? a.last.created_at : a.created_at);
+    return [...(apps || [])].sort((x, y) => activity(y).localeCompare(activity(x))).filter(
+      (a) =>
+        (filter === "all" || a.status === filter) &&
+        (!q || [a.name, a.email, a.institution, a.field, a.topic, a.cv_text].some((v) => v && v.toLowerCase().includes(q)))
+    );
+  }, [apps, query, filter]);
+
+  const selected = apps?.find((a) => a.id === selectedId) || null;
+
+  const patch = async (id, changes) => {
+    await updateApplication(id, changes);
+    setApps((list) => list.map((a) => (a.id === id ? { ...a, ...changes } : a)));
+  };
+
+  const notesSave = async (id, notes) => {
+    await saveNotes(id, notes);
+    setApps((list) => list.map((a) => (a.id === id ? { ...a, host_notes: notes } : a)));
+  };
+
+  const open = (a) => {
+    setSelectedId(a.id);
+    if (!a.read_at) patch(a.id, { read_at: new Date().toISOString() }).catch(() => {});
+  };
+
+  const remove = async (a) => {
+    const ok = await ask("Their application, messages and questions will be removed. This can't be undone.", { title: `Delete ${a.name}'s application?`, confirmLabel: "Delete", danger: true });
+    if (!ok) return;
+    try {
+      await deleteApplication(a.id);
+      setApps((list) => list.filter((x) => x.id !== a.id));
+      setSelectedId(null);
+    } catch (err) {
+      setError(`Couldn't delete: ${err.message}`);
+    }
+  };
+
+  return (
+    <div className="admin">
+      {confirmDialog}
+      <header className="admin-top">
+        <div className="admin-top-left">
+          {SITE_CONFIG.logo && <img src={SITE_CONFIG.logo} alt="" className="logo-img" />}
+          <div>
+            <strong>Host dashboard</strong>
+            <span className="admin-muted">Signed in as {host.email}</span>
+          </div>
+        </div>
+        <div className="admin-top-right">
+          <button className="btn btn-ghost btn-xs" onClick={load}>↻ Refresh</button>
+          <Link className="btn btn-ghost btn-xs" href="/">View website</Link>
+          <button className="btn btn-ghost btn-xs" onClick={onSignOut}>Sign out</button>
+        </div>
+      </header>
+
+      {!backendConfigured && (
+        <p className="admin-demo admin-demo-bar">
+          <strong>Demo mode:</strong> showing applications saved in this browser only. Connect Supabase (see README.md)
+          so applications from every visitor arrive here.
+        </p>
+      )}
+      {error && <p className="form-error admin-error" role="alert">{error}</p>}
+
+      <div className={`admin-body ${selected ? "has-selection" : ""}`}>
+        <aside className="admin-list">
+          <input
+            className="admin-search"
+            type="search"
+            placeholder="Search name, email, field, CV…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <div className="admin-filters">
+            {[["all", "All"], ...STATUSES].map(([v, l]) => (
+              <button key={v} className={`chip ${filter === v ? "active" : ""}`} onClick={() => setFilter(v)}>
+                {l} <span className="admin-count">{counts[v] || 0}</span>
+              </button>
+            ))}
+          </div>
+
+          {apps === null && <p className="admin-muted">Loading…</p>}
+          {apps && !apps.length && (
+            <p className="admin-muted admin-empty">No applications yet. They'll appear here as soon as someone applies.</p>
+          )}
+          {apps && apps.length > 0 && !shown.length && <p className="admin-muted admin-empty">No applications match.</p>}
+
+          <ul>
+            {shown.map((a) => (
+              <li key={a.id}>
+                <button className={`admin-row ${a.id === selectedId ? "active" : ""} ${a.unread > 0 ? "has-unread" : ""}`} onClick={() => open(a)}>
+                  <span className="admin-row-top">
+                    <span className="admin-row-name">
+                      {!a.read_at && <i className="admin-unread" title="Not opened yet" />}
+                      {a.name}
+                    </span>
+                    <span className={`admin-status s-${a.status}`}>{statusLabel[a.status] || a.status}</span>
+                  </span>
+                  <span className="admin-row-sub">{[a.role, a.institution].filter(Boolean).join(" · ") || a.email}</span>
+                  <span className="admin-row-meta">
+                    {fmtDateTime(a.created_at)}
+                    {a.cv_json || a.cv_text ? " · 📄 CV" : ""}
+                    {a.recording_at ? " · 🎙 date set" : ""}
+                  </span>
+                  {a.last && (
+                    <span className="admin-row-preview">
+                      <span className="txt">
+                        <b>{a.last.sender === "host" ? `${a.last.author_name || "Host"}: ` : "💬 "}</b>
+                        {a.last.body}
+                      </span>
+                      {a.unread > 0 ? <span className="unread-dot">{a.unread}</span> : <span className="admin-row-meta">{fmtShort(a.last.created_at)}</span>}
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+
+        <main className="admin-main">
+          {selected ? (
+            <Detail
+              key={selected.id}
+              app={selected}
+              onChange={patch}
+              onSaveNotes={notesSave}
+              onDelete={remove}
+              onBack={() => setSelectedId(null)}
+              onRefresh={load}
+            />
+          ) : (
+            <div className="admin-placeholder">
+              <p>Select an application to read it.</p>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- entry ---------------- */
+export default function AdminApp() {
+  const [host, setHost] = useState(undefined); // undefined = checking
+
+  useEffect(() => {
+    document.title = "Host dashboard | The Accidental PhDs";
+    currentHost().then(setHost).catch(() => setHost(null));
+    return () => { document.title = "The Accidental PhDs | Podcast"; };
+  }, []);
+
+  if (host === undefined) return <div className="admin-login-wrap"><p className="admin-muted">Loading…</p></div>;
+  if (!host) return <Login onLogin={setHost} />;
+  return <Dashboard host={host} onSignOut={async () => { await signOut(); setHost(null); }} />;
+}

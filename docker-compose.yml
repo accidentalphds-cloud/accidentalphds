@@ -1,0 +1,56 @@
+# Local development services for The Accidental PhDs.
+#   docker compose up -d      start everything
+#   docker compose down       stop (data is kept in the named volumes)
+#
+# In production use managed services instead:
+#   MongoDB  -> MongoDB Atlas      Redis -> Upstash / Redis Cloud
+#   RustFS   -> Cloudflare R2 (RustFS only stands in for R2 locally; both speak the S3 API)
+
+name: accidental-phds
+
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # S3-compatible storage standing in for Cloudflare R2 during development
+  rustfs:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: devaccesskey
+      RUSTFS_SECRET_KEY: devsecretkey123
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "127.0.0.1:9000:9000"   # S3 API
+      - "127.0.0.1:9001:9001"   # web console
+    volumes:
+      - rustfs-data:/data
+
+volumes:
+  mongo-data:
+  redis-data:
+  rustfs-data:
