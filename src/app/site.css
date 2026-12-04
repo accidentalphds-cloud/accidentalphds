@@ -1192,3 +1192,33 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
   .admin-tabs { gap: 0; }
   .admin-tabs button { padding: 0.65rem 0.7rem; font-size: 0.86rem; }
 }
+
+/* ---------- guest area: one row with the profile picture and the application's sections ---------- */
+.acct-body { max-width: 960px; }
+.acct-tabs {
+  position: sticky; top: 70px; z-index: 20; display: flex; align-items: center; gap: 0.3rem;
+  background: rgba(10, 10, 15, 0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line);
+  overflow-x: auto; scrollbar-width: none;
+}
+.acct-tabs::-webkit-scrollbar { display: none; }
+.acct-tabs button {
+  font: 600 0.92rem var(--font-body); color: var(--muted); background: none; border: 0; padding: 0.75rem 0.9rem;
+  border-bottom: 2px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 0.45rem;
+  white-space: nowrap; flex-shrink: 0;
+}
+.acct-tabs button:hover { color: var(--text); }
+.acct-tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+.acct-tabs .unread-dot { min-width: 20px; height: 20px; font-size: 0.68rem; }
+.acct-tabs .acct-me { padding: 0.4rem 0.7rem 0.4rem 0.2rem; }
+.acct-tabs .acct-me.active .acct-avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.acct-avatar { overflow: hidden; }
+.acct-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.acct-avatar.sm { width: 34px; height: 34px; font-size: 0.78rem; color: #fff; }
+.acct-summary-open p:first-child { margin-top: 0; }
+.acct-app-switch { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.acct-signout { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; flex-wrap: wrap; padding: 0 0.2rem; }
+@media (max-width: 640px) {
+  .acct-tabs { gap: 0; }
+  .acct-tabs button { padding: 0.7rem 0.65rem; font-size: 0.86rem; }
+}
+.acct-view { min-width: 0; }

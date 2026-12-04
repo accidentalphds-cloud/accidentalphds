@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState, Suspense, lazy } from "react";
-import { HOSTS, SITE_CONFIG } from "../data/siteData.js";
+import { HOSTS } from "../data/siteData.js";
+import Header from "../components/Header.jsx";
 import {
   GUEST_STATUS, backendConfigured, getMyProfile, guestSignOut, myApplications, updateMyProfile
 } from "../admin/backend.js";
@@ -18,8 +19,20 @@ const ROLES = [
   "Industry researcher", "Left academia", "Considering a PhD", "Other"
 ];
 
+/* ---------------- profile picture: Google photo when there is one, else initials ---------------- */
+function Avatar({ user, profile, image, small = false }) {
+  const src = image ?? user?.image;
+  const name = profile?.full_name || user?.name || user?.email || "?";
+  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  return (
+    <span className={`acct-avatar ${small ? "sm" : ""}`} aria-hidden="true">
+      {src ? <img src={src} alt="" referrerPolicy="no-referrer" /> : initials}
+    </span>
+  );
+}
+
 /* ---------------- profile card ---------------- */
-function ProfileCard({ profile, onSaved }) {
+function ProfileCard({ profile, image, onSaved }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(profile);
   const [busy, setBusy] = useState(false);
@@ -56,9 +69,7 @@ function ProfileCard({ profile, onSaved }) {
     return (
       <section className="acct-card">
         <div className="acct-card-head">
-          <div className="acct-avatar" aria-hidden="true">
-            {(profile.full_name || profile.email || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
-          </div>
+          <Avatar profile={profile} image={image} />
           <div>
             <h2>{profile.full_name || "Your name"}</h2>
             <p className="admin-muted">Guest profile · joined {new Date(profile.created_at).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
@@ -106,7 +117,7 @@ function ProfileCard({ profile, onSaved }) {
   );
 }
 
-/* ---------------- one application: chat + questions ---------------- */
+/* ---------------- one application: details, chat, questions ---------------- */
 function RecordingPin({ app }) {
   return (
     <>
@@ -123,8 +134,7 @@ Join the recording room from your profile: ${window.location.origin}/call/${app.
   );
 }
 
-function ApplicationPanel({ app, onChanged }) {
-  const [tab, setTab] = useState("chat");
+function ApplicationDetails({ app }) {
   return (
     <section className="acct-card acct-app">
       <div className="acct-app-head">
@@ -134,50 +144,51 @@ function ApplicationPanel({ app, onChanged }) {
         </div>
         <span className={`admin-status s-${app.status}`}>{GUEST_STATUS[app.status] || "Received"}</span>
       </div>
-
-      <details className="acct-summary">
-        <summary>What you sent</summary>
+      {app.recording_at && (
+        <p className="acct-note">📌 Recording confirmed: <strong>{fmtWhen(app.recording_at)}</strong>. Open the Chat tab to join the recording room.</p>
+      )}
+      <div className="acct-summary acct-summary-open">
         <p><strong>Topic:</strong> {app.topic}</p>
         {app.story && <p><strong>Your story:</strong> {app.story}</p>}
         {app.format && <p><strong>Format:</strong> {app.format}</p>}
         {app.cv_text && <p className="admin-muted">CV details were included.</p>}
-      </details>
-
-      <div className="admin-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>
-          💬 Chat with the hosts {app.unread > 0 && tab !== "chat" && <span className="unread-dot">{app.unread}</span>}
-        </button>
-        <button role="tab" aria-selected={tab === "questions"} className={tab === "questions" ? "active" : ""} onClick={() => setTab("questions")}>
-          📝 Episode questions
-        </button>
       </div>
-
-      {tab === "chat" ? (
-        <ChatThread
-          appId={app.id}
-          role="guest"
-          title="The Accidental PhDs hosts"
-          subtitle={HOSTS.map((h) => h.name.split(" ")[0]).join(", ")}
-          avatar={<HostsAvatar />}
-          banner={app.recording_at ? <RecordingPin app={app} /> : null}
-          otherLastReadAt={app.host_last_read_at}
-          myLastReadAt={app.guest_last_read_at}
-          onChanged={onChanged}
-          emptyHint="Say hello to the hosts! They'll reply here and suggest a recording date you can accept with one tap."
-        />
-      ) : (
-        <Suspense fallback={<div className="qd-loading">Opening the questions…</div>}><QuestionsDoc appId={app.id} role="guest" guestName={app.name} /></Suspense>
-      )}
     </section>
   );
 }
 
+function ApplicationChat({ app, onChanged }) {
+  return (
+    <div className="acct-view">
+      <ChatThread
+        appId={app.id}
+        role="guest"
+        title="The Accidental PhDs hosts"
+        subtitle={HOSTS.map((h) => h.name.split(" ")[0]).join(", ")}
+        avatar={<HostsAvatar />}
+        banner={app.recording_at ? <RecordingPin app={app} /> : null}
+        otherLastReadAt={app.host_last_read_at}
+        myLastReadAt={app.guest_last_read_at}
+        onChanged={onChanged}
+        emptyHint="Say hello to the hosts! They'll reply here and suggest a recording date you can accept with one tap."
+      />
+    </div>
+  );
+}
+
 /* ---------------- page ---------------- */
+const TABS = [
+  ["application", "📄 Application"],
+  ["chat", "💬 Chat"],
+  ["questions", "📝 Questions"]
+];
+
 export default function AccountApp() {
   const { user, loading } = useUser();
   const [profile, setProfile] = useState(null);
   const [apps, setApps] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [view, setView] = useState(null); // null = pick a sensible default below
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -209,22 +220,14 @@ export default function AccountApp() {
   }, [user, load]);
 
   const app = apps?.find((a) => a.id === selected);
+  // with an application, open on the chat; without one, on the application (which invites them to apply)
+  const current = view === "profile" ? "profile" : app ? view || "chat" : "application";
+  const tabs = app ? TABS : TABS.slice(0, 1);
+  const go = (v) => { setView(v); window.scrollTo({ top: 0 }); };
 
   return (
     <div className="acct">
-      <header className="admin-top">
-        <Link href="/" className="admin-top-left" style={{ textDecoration: "none", color: "inherit" }}>
-          {SITE_CONFIG.logo && <img src={SITE_CONFIG.logo} alt="" className="logo-img" />}
-          <div>
-            <strong>The Accidental PhDs</strong>
-            <span className="admin-muted">{user && !user.isHost ? `Signed in as ${user.email}` : "Guest area"}</span>
-          </div>
-        </Link>
-        <div className="admin-top-right">
-          <Link className="btn btn-ghost btn-xs" href="/">View website</Link>
-          {user && !user.isHost && <button className="btn btn-ghost btn-xs" onClick={guestSignOut}>Log out</button>}
-        </div>
-      </header>
+      <Header base="/" />
 
       {loading && <p className="admin-muted acct-center">Loading…</p>}
 
@@ -246,43 +249,71 @@ export default function AccountApp() {
 
       {!loading && user && !user.isHost && (
         <main className="acct-body">
+          {/* one row: profile picture (opens the profile), then the application's sections */}
+          <nav className="acct-tabs" role="tablist" aria-label="Your guest area">
+            <button
+              role="tab"
+              aria-selected={current === "profile"}
+              aria-label="My profile"
+              title="My profile"
+              className={`acct-me ${current === "profile" ? "active" : ""}`}
+              onClick={() => go("profile")}
+            >
+              <Avatar user={user} profile={profile} small />
+            </button>
+            {tabs.map(([v, label]) => (
+              <button key={v} role="tab" aria-selected={current === v} className={current === v ? "active" : ""} onClick={() => go(v)}>
+                {label}
+                {v === "chat" && app?.unread > 0 && current !== "chat" && <span className="unread-dot">{app.unread}</span>}
+              </button>
+            ))}
+          </nav>
+
           {error && <p className="form-error">{error}</p>}
           {!backendConfigured && (
             <p className="admin-demo">
               <strong>Demo mode:</strong> your account, application and messages are stored in this browser only.
             </p>
           )}
-          <div className="acct-grid">
-            <div className="acct-side">
-              {profile && <ProfileCard profile={profile} onSaved={setProfile} />}
-              {apps && apps.length > 1 && (
-                <section className="acct-card">
-                  <h2>Your applications</h2>
-                  <ul className="acct-app-list">
-                    {apps.map((a) => (
-                      <li key={a.id}>
-                        <button className={a.id === selected ? "active" : ""} onClick={() => setSelected(a.id)}>
-                          <span>{new Date(a.created_at).toLocaleDateString()} · {a.topic.slice(0, 40)}{a.topic.length > 40 ? "…" : ""}</span>
-                          {a.unread > 0 && <span className="unread-badge">{a.unread}</span>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
+
+          {apps && apps.length > 1 && current !== "profile" && (
+            <div className="acct-app-switch">
+              {apps.map((a) => (
+                <button key={a.id} className={`chip ${a.id === selected ? "active" : ""}`} onClick={() => setSelected(a.id)}>
+                  {new Date(a.created_at).toLocaleDateString()} · {a.topic.slice(0, 30)}{a.topic.length > 30 ? "…" : ""}
+                  {a.unread > 0 && <span className="admin-count">{a.unread}</span>}
+                </button>
+              ))}
             </div>
-            <div className="acct-main">
-              {apps === null && <p className="admin-muted">Loading your applications…</p>}
-              {apps && apps.length === 0 && (
-                <section className="acct-card acct-empty">
-                  <h2>You haven't applied yet</h2>
-                  <p className="admin-muted">Fill in the guest form to apply. Once you have, you can chat with the hosts here.</p>
-                  <Link className="btn btn-primary" href="/#guest">Apply to be a guest</Link>
-                </section>
-              )}
-              {app && <ApplicationPanel key={app.id} app={app} onChanged={load} />}
+          )}
+
+          {current === "profile" && profile && (
+            <>
+              <ProfileCard profile={profile} image={user.image} onSaved={setProfile} />
+              <div className="acct-signout">
+                <span className="admin-muted">Signed in as {user.email}</span>
+                <button className="btn btn-ghost btn-xs" onClick={guestSignOut}>Log out</button>
+              </div>
+            </>
+          )}
+
+          {current !== "profile" && apps === null && <p className="admin-muted">Loading your applications…</p>}
+          {current !== "profile" && apps && apps.length === 0 && (
+            <section className="acct-card acct-empty">
+              <h2>You haven't applied yet</h2>
+              <p className="admin-muted">Fill in the guest form to apply. Once you have, you can chat with the hosts here.</p>
+              <Link className="btn btn-primary" href="/#guest">Apply to be a guest</Link>
+            </section>
+          )}
+          {app && current === "application" && <ApplicationDetails app={app} />}
+          {app && current === "chat" && <ApplicationChat key={app.id} app={app} onChanged={load} />}
+          {app && current === "questions" && (
+            <div className="acct-view">
+              <Suspense fallback={<div className="qd-loading">Opening the questions…</div>}>
+                <QuestionsDoc key={app.id} appId={app.id} role="guest" guestName={app.name} />
+              </Suspense>
             </div>
-          </div>
+          )}
         </main>
       )}
     </div>
