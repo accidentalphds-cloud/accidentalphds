@@ -1222,3 +1222,52 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
   .acct-tabs button { padding: 0.7rem 0.65rem; font-size: 0.86rem; }
 }
 .acct-view { min-width: 0; }
+
+/* ---------- finalised questions: shown like a PDF page, with small tools on the page corner ---------- */
+.qd.qd-final { background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; gap: 0.5rem; }
+.qd-final .qd-canvas { max-height: none; overflow: visible; cursor: default; border-radius: 14px; }
+.qd-page { position: relative; }
+.qd-page-tools {
+  position: absolute; top: 0.6rem; right: 0.6rem; display: flex; gap: 2px; padding: 3px;
+  background: rgba(255, 255, 255, 0.92); border: 1px solid #e5e7eb; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+.qd-page-tools button {
+  width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px;
+  background: none; color: #374151; cursor: pointer;
+}
+.qd-page-tools button:hover { background: #f3f4f6; color: #111827; }
+.qd-page-tools button:first-child { color: #c2410c; }
+.qd-page-tools svg { width: 18px; height: 18px; }
+.qd-final .qd-editor h1 { padding-right: 7.5rem; } /* keep the title clear of the corner tools */
+.qd-final-note { font-size: 0.78rem; color: var(--muted); text-align: center; padding: 0 0.5rem; }
+@media (max-width: 640px) {
+  .qd-final .qd-canvas { padding: 0.4rem; border-radius: 10px; }
+  .qd-final .qd-editor h1 { padding-right: 0; margin-top: 2.2rem; }
+}
+@media print {
+  .qd-page-tools { display: none !important; }
+  .qd-final .qd-editor h1 { padding-right: 0; margin-top: 0; }
+}
+
+/* ---------- chat on touch screens ---------- */
+/* let a swipe on the chat move the page once the messages can't scroll further (contain trapped it) */
+@media (pointer: coarse) {
+  .cx-body { overscroll-behavior-y: auto; }
+}
+/* guest area: the chat fits below the site header and the tab row, so "Type a message" is always on screen
+   and older messages scroll inside the chat (like WhatsApp) */
+.acct-view .cx { height: min(760px, calc(100dvh - 172px)); min-height: 360px; }
+
+/* ---------- host dashboard: no separate bar; refresh beside search, sign-out at the foot of the list ---------- */
+.admin-search-row { display: flex; gap: 0.5rem; align-items: center; }
+.admin-search-row .admin-search { flex: 1; min-width: 0; }
+.admin-icon-btn {
+  flex-shrink: 0; width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line-strong);
+  background: var(--bg); color: var(--muted); font-size: 1.1rem; cursor: pointer;
+}
+.admin-icon-btn:hover { color: var(--text); border-color: var(--text); }
+.admin-signed-in {
+  margin-top: auto; padding-top: 0.9rem; border-top: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-size: 0.82rem;
+}
+.admin-signed-in span { overflow-wrap: anywhere; min-width: 0; }

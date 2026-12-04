@@ -5,6 +5,7 @@ import { CharacterCount, Placeholder } from "@tiptap/extensions";
 import Highlight from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
 import { getQuestionDoc, isFinalised, saveQuestionDoc, setQuestionApproval, subscribe } from "../admin/backend.js";
+import useConfirm from "../components/useConfirm.jsx";
 
 /*
   Shared "Episode questions" document, editable by the hosts and the guest, Word-style.
@@ -56,7 +57,10 @@ const ICONS = {
   right: "M4 6h16M10 10h10M4 14h16M10 18h10",
   quote: "M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6",
   hr: "M4 12h16",
-  clear: "M6 6h12M12 6l-3 12M15 15l5 5M20 15l-5 5"
+  clear: "M6 6h12M12 6l-3 12M15 15l5 5M20 15l-5 5",
+  edit: "M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4",
+  download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  print: "M7 9V4h10v5M7 17H5a1 1 0 01-1-1v-5a2 2 0 012-2h12a2 2 0 012 2v5a1 1 0 01-1 1h-2M7 14h10v6H7z"
 };
 
 /* one toolbar button; keeps focus in the document when clicked */
@@ -153,6 +157,7 @@ export default function QuestionsDoc({ appId, role, guestName }) {
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(null); // the other person's latest doc
   const [notice, setNotice] = useState("");
+  const [confirmDialog, ask] = useConfirm();
 
   const baseVersion = useRef(null); // version the editor content is based on
   const lastSavedHtml = useRef("");
@@ -306,6 +311,15 @@ export default function QuestionsDoc({ appId, role, guestName }) {
     }
   };
 
+  // finalised → editing: reopening removes the approvals, so check first
+  const editFinal = async () => {
+    const ok = await ask("The questions will open in the editor again, and the host and the guest will both need to approve them again.", {
+      title: "Edit the finalised questions?",
+      confirmLabel: "Edit"
+    });
+    if (ok) await approve(false);
+  };
+
   const useTemplate = () => {
     editor.commands.setContent(templateFor(guestName), { emitUpdate: true });
     editor.commands.focus("end");
@@ -316,8 +330,13 @@ export default function QuestionsDoc({ appId, role, guestName }) {
   const saveLabel =
     save === "saving" ? "Saving…" : save === "dirty" ? "Unsaved changes" : save === "error" ? "Not saved" : doc ? "All changes saved" : "";
 
+  const download = () => downloadDoc(editor?.getHTML() || "", guestName);
+  const pdfView = finalised && !conflict;
+
   return (
-    <div className="qd">
+    <div className={`qd ${pdfView ? "qd-final" : ""}`}>
+      {confirmDialog}
+      {!pdfView && (<>
       <div className="qd-bar">
         <div className="qd-title">
           <span className="qd-doc-icon" aria-hidden="true">W</span>
@@ -332,37 +351,27 @@ export default function QuestionsDoc({ appId, role, guestName }) {
           </div>
         </div>
         <div className="qd-actions">
-          <button type="button" className="cx-btn" onClick={() => downloadDoc(editor?.getHTML() || "", guestName)} disabled={!editor || editor.isEmpty}>
+          <button type="button" className="cx-btn" onClick={download} disabled={!editor || editor.isEmpty}>
             ⬇ Word
           </button>
         </div>
       </div>
 
-      {/* approvals / finalised */}
-      <div className={`qd-approval ${finalised ? "final" : ""}`}>
-        {finalised ? (
-          <>
-            <span>
-              ✅ <strong>Finalised.</strong> Approved by {doc.host_approved_by || "a host"} (host) on {fmtDate(doc.host_approved_at)} and by the guest on {fmtDate(doc.guest_approved_at)}.
-            </span>
-            <button className="cx-btn" onClick={() => approve(false)}>Reopen for edits</button>
-          </>
+      {/* approvals */}
+      <div className="qd-approval">
+        <span className="qd-chips">
+          <span className={`qd-chip ${doc?.host_approved_at ? "ok" : ""}`}>{doc?.host_approved_at ? `✓ Host approved (${doc.host_approved_by || "host"})` : "⏳ Host approval"}</span>
+          <span className={`qd-chip ${doc?.guest_approved_at ? "ok" : ""}`}>{doc?.guest_approved_at ? "✓ Guest approved" : "⏳ Guest approval"}</span>
+        </span>
+        {doc && (myApproved ? (
+          <button className="cx-btn" onClick={() => approve(false)}>Withdraw my approval</button>
         ) : (
-          <>
-            <span className="qd-chips">
-              <span className={`qd-chip ${doc?.host_approved_at ? "ok" : ""}`}>{doc?.host_approved_at ? `✓ Host approved (${doc.host_approved_by || "host"})` : "⏳ Host approval"}</span>
-              <span className={`qd-chip ${doc?.guest_approved_at ? "ok" : ""}`}>{doc?.guest_approved_at ? "✓ Guest approved" : "⏳ Guest approval"}</span>
-            </span>
-            {doc && (myApproved ? (
-              <button className="cx-btn" onClick={() => approve(false)}>Withdraw my approval</button>
-            ) : (
-              <button className="cx-btn primary" onClick={() => approve(true)} disabled={!doc.content_html}>
-                ✓ Approve {role === "host" ? "as host" : "these questions"}
-              </button>
-            ))}
-          </>
-        )}
+          <button className="cx-btn primary" onClick={() => approve(true)} disabled={!doc.content_html}>
+            ✓ Approve {role === "host" ? "as host" : "these questions"}
+          </button>
+        ))}
       </div>
+      </>)}
 
       {conflict && (
         <div className="qd-conflict" role="alert">
@@ -382,6 +391,13 @@ export default function QuestionsDoc({ appId, role, guestName }) {
 
       <div className="qd-canvas" onClick={() => !finalised && editor?.commands.focus()}>
         <div className={`qd-page ${finalised ? "locked" : ""}`}>
+          {pdfView && (
+            <div className="qd-page-tools" role="toolbar" aria-label="Finalised questions">
+              <button type="button" onClick={editFinal} title="Edit (reopens the questions)" aria-label="Edit"><Icon d={ICONS.edit} label="Edit" /></button>
+              <button type="button" onClick={download} title="Download as Word" aria-label="Download as Word"><Icon d={ICONS.download} label="Download as Word" /></button>
+              <button type="button" onClick={() => window.print()} title="Print or save as PDF" aria-label="Print or save as PDF"><Icon d={ICONS.print} label="Print or save as PDF" /></button>
+            </div>
+          )}
           {doc === null && editor?.isEmpty && role === "host" && (
             <div className="qd-start" onClick={(e) => e.stopPropagation()}>
               <p>No questions yet for this guest.</p>
@@ -396,11 +412,17 @@ export default function QuestionsDoc({ appId, role, guestName }) {
         </div>
       </div>
 
-      <div className="qd-status">
+      {pdfView && (
+        <p className="qd-final-note">
+          ✅ Finalised · approved by {doc.host_approved_by || "a host"} (host) on {fmtDate(doc.host_approved_at)} and by the guest on {fmtDate(doc.guest_approved_at)}
+        </p>
+      )}
+
+      {!pdfView && <div className="qd-status">
         <span>{words} word{words === 1 ? "" : "s"}</span>
         <span>{doc?.version ? `Version ${doc.version}` : "Draft"}</span>
         <span>{finalised ? "🔒 Locked" : "✏️ Editing: hosts + guest"}</span>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -344,18 +344,6 @@ function Dashboard({ host, onSignOut }) {
     <div className="admin">
       {confirmDialog}
       <Header base="/" />
-      <div className="admin-top">
-        <div className="admin-top-left">
-          <div>
-            <strong>Host dashboard</strong>
-            <span className="admin-muted">Signed in as {host.email}</span>
-          </div>
-        </div>
-        <div className="admin-top-right">
-          <button className="btn btn-ghost btn-xs" onClick={load}>↻ Refresh</button>
-          <button className="btn btn-ghost btn-xs" onClick={onSignOut}>Sign out</button>
-        </div>
-      </div>
 
       {!backendConfigured && (
         <p className="admin-demo admin-demo-bar">
@@ -367,13 +355,16 @@ function Dashboard({ host, onSignOut }) {
 
       <div className={`admin-body ${selected ? "has-selection" : ""}`}>
         <aside className="admin-list">
-          <input
-            className="admin-search"
-            type="search"
-            placeholder="Search name, email, field, CV…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="admin-search-row">
+            <input
+              className="admin-search"
+              type="search"
+              placeholder="Search name, email, field, CV…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <button className="admin-icon-btn" onClick={load} title="Refresh" aria-label="Refresh">↻</button>
+          </div>
           <div className="admin-filters">
             {[["all", "All"], ...STATUSES].map(([v, l]) => (
               <button key={v} className={`chip ${filter === v ? "active" : ""}`} onClick={() => setFilter(v)}>
@@ -418,6 +409,11 @@ function Dashboard({ host, onSignOut }) {
               </li>
             ))}
           </ul>
+
+          <div className="admin-signed-in">
+            <span className="admin-muted">Signed in as {host.email}</span>
+            <button className="btn btn-ghost btn-xs" onClick={onSignOut}>Sign out</button>
+          </div>
         </aside>
 
         <main className="admin-main">
