@@ -13,7 +13,10 @@ export default function Header() {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const { user } = useUser();
-  const guest = user && !user.isHost;
+  const host = Boolean(user?.isHost);
+  const guest = user && !host;
+  // hosts get a shortcut to their dashboard; /admin itself still checks the role on the server
+  const account = host ? ["/admin", "Host dashboard"] : guest ? ["/account", "👤 My profile"] : ["/account", "Log in"];
 
   return (
     <header className="site-header">
@@ -35,8 +38,8 @@ export default function Header() {
               {label}
             </a>
           ))}
-          <a href="/account" onClick={close} className="nav-account">
-            {guest ? "👤 My profile" : "Log in"}
+          <a href={account[0]} onClick={close} className="nav-account">
+            {account[1]}
           </a>
           <a href="#guest" className="btn btn-small" onClick={close}>
             Be a Guest
