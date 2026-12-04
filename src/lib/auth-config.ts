@@ -8,7 +8,9 @@ import { env, googleEnabled, isHostEmail } from "./env";
   Login: email + password, and Google (when GOOGLE_CLIENT_ID/SECRET are set).
   - Accounts live in MongoDB (collections: user, account, verification).
   - Sessions and auth rate limits live in Redis.
-  - Every user has a role: "host" if their email is in HOST_EMAILS when the account is created, else "guest".
+  - Every user has a role: "host" if their email is in HOST_EMAILS, else "guest".
+    Set when the account is created, and raised to "host" at sign-in if the email was added to HOST_EMAILS later.
+    (Removing an email from HOST_EMAILS does not demote an existing host.)
   This file has no Next.js-only imports, so the seed script can use it too.
 */
 export const authOptions = {
@@ -55,6 +57,20 @@ export const authOptions = {
     user: {
       create: {
         before: async (user) => ({ data: { ...user, role: isHostEmail(user.email) ? "host" : "guest" } })
+      }
+    },
+    session: {
+      create: {
+        // An email added to HOST_EMAILS after its account already exists becomes a host at its next sign-in.
+        // This runs before Better Auth caches the user with the new session, so that session already carries "host".
+        before: async (session, ctx) => {
+          const adapter = ctx?.context.internalAdapter;
+          if (!adapter) return;
+          const user = (await adapter.findUserById(session.userId)) as { email: string; role?: string } | null;
+          if (user && user.role !== "host" && isHostEmail(user.email)) {
+            await adapter.updateUser(session.userId, { role: "host" });
+          }
+        }
       }
     }
   },
