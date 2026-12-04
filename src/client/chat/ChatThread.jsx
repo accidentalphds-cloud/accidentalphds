@@ -158,7 +158,7 @@ function ProposePopover({ onPropose, onClose }) {
 
 /* ================================================================ */
 export default function ChatThread({
-  appId, role, title, subtitle, avatar, banner, otherLastReadAt, myLastReadAt, onChanged, emptyHint
+  appId, role, title, subtitle, avatar, actions, banner, otherLastReadAt, myLastReadAt, onChanged, emptyHint
 }) {
   const [messages, setMessages] = useState(null);
   const [pending, setPending] = useState([]); // optimistic messages while sending
@@ -351,6 +351,7 @@ export default function ChatThread({
           <strong>{title}</strong>
           {subtitle && <span>{subtitle}</span>}
         </div>
+        {actions && <div className="cx-head-actions">{actions}</div>}
       </header>
 
       {banner && <div className="cx-pinned">{banner}</div>}

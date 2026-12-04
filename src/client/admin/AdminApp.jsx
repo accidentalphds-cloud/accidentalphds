@@ -13,7 +13,7 @@ import { fmtWhen } from "../chat/time.js";
 import CalendarMenu from "../chat/CalendarMenu.jsx";
 import { CloudRecordings, SavedRecordings } from "../call/SavedRecordings.jsx";
 import {
-  STATUSES, backendConfigured, currentHost, deleteApplication, listApplications, saveNotes, signIn, signOut, subscribe, updateApplication
+  STATUSES, backendConfigured, currentHost, deleteApplication, listApplications, saveNotes, sendMessage, signIn, signOut, subscribe, updateApplication
 } from "./backend.js";
 
 const statusLabel = Object.fromEntries(STATUSES);
@@ -89,6 +89,8 @@ function Login({ onLogin }) {
 function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
   const [status, setStatus] = useState(app.status);
   const [notes, setNotes] = useState(app.host_notes || "");
+  const [message, setMessage] = useState(""); // goes to the guest's chat on save
+  const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [showRawCv, setShowRawCv] = useState(false);
@@ -98,16 +100,26 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
     setStatus(app.status);
     setNotes(app.host_notes || "");
     setSaved(false);
+    setMessage("");
+    setSaveError("");
     setShowRawCv(false);
   }, [app.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dirty = status !== app.status || notes !== (app.host_notes || "");
+  const dirty = status !== app.status || notes !== (app.host_notes || "") || message.trim() !== "";
   const save = async () => {
     setSaving(true);
+    setSaveError("");
     try {
       if (status !== app.status) await onChange(app.id, { status });
       if (notes !== (app.host_notes || "")) await onSaveNotes(app.id, notes || null);
+      if (message.trim()) {
+        await sendMessage(app.id, message.trim());
+        setMessage("");
+        onRefresh?.();
+      }
       setSaved(true);
+    } catch (ex) {
+      setSaveError(ex.message || "Couldn't save. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -135,15 +147,54 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
         <div>
           <h2>{app.name}</h2>
           <p className="admin-muted">Applied {fmtDateTime(app.created_at)}</p>
-          <button className="btn btn-primary btn-xs admin-call-btn" onClick={() => window.open(`/call/${app.id}`, "_blank")}>
-            🎥 Open recording room
-          </button>
           <div className="admin-contact">
             <a href={`mailto:${app.email}`}>✉ {app.email}</a>
             {app.phone && <a href={`tel:${app.phone.replace(/[^\d+]/g, "")}`}>☎ {app.phone}</a>}
             {profile && <a href={profile} target="_blank" rel="noopener noreferrer nofollow">↗ Profile link</a>}
           </div>
         </div>
+      </header>
+
+      <div className="admin-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === "status"} className={tab === "status" ? "active" : ""} onClick={() => setTab("status")}>
+          📋 Status {dirty && tab !== "status" && <span className="admin-unsaved" title="Unsaved changes">•</span>}
+        </button>
+        <button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>
+          💬 Chat {app.unread > 0 && tab !== "chat" && <span className="unread-dot">{app.unread}</span>}
+        </button>
+        <button role="tab" aria-selected={tab === "questions"} className={tab === "questions" ? "active" : ""} onClick={() => setTab("questions")}>
+          📝 Questions
+        </button>
+        <button role="tab" aria-selected={tab === "application"} className={tab === "application" ? "active" : ""} onClick={() => setTab("application")}>
+          📄 Application
+        </button>
+        <button
+          className="admin-call-btn"
+          onClick={() => window.open(`/call/${app.id}`, "_blank")}
+          aria-label="Open the recording room (video call)"
+          title="Open the recording room (video call)"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="2" y="6" width="14" height="12" rx="2" />
+            <path d="m16 10 6-3v10l-6-3z" />
+          </svg>
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "recordings"}
+          aria-label="Recordings"
+          title="Recordings"
+          className={`admin-tab-icon ${tab === "recordings" ? "active" : ""}`}
+          onClick={() => setTab("recordings")}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="4" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+
+      {tab === "status" && (
         <div className="admin-review">
           <label className="field">
             <span>Status</span>
@@ -152,9 +203,14 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
             </select>
           </label>
           <label className="field">
-            <span>Private host notes</span>
+            <span>Message to {app.name.split(" ")[0]} <em className="admin-muted">(sent to their chat when you save)</em></span>
+            <textarea rows={3} value={message} maxLength={4000} onChange={(e) => { setMessage(e.target.value); setSaved(false); }} placeholder="e.g. Great news, we'd love to have you on the show!" />
+          </label>
+          <label className="field">
+            <span>Private host notes <em className="admin-muted">(only hosts see these)</em></span>
             <textarea rows={3} value={notes} onChange={(e) => { setNotes(e.target.value); setSaved(false); }} placeholder="Only hosts can see these" />
           </label>
+          {saveError && <p className="form-error">{saveError}</p>}
           <div className="admin-review-actions">
             <button className="btn btn-primary btn-xs" onClick={save} disabled={!dirty || saving}>
               {saving ? "Saving…" : saved && !dirty ? "Saved ✓" : "Save"}
@@ -162,22 +218,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
             <button className="btn btn-ghost btn-xs admin-danger" onClick={() => onDelete(app)}>Delete</button>
           </div>
         </div>
-      </header>
-
-      <div className="admin-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>
-          💬 Chat {app.unread > 0 && tab !== "chat" && <span className="unread-dot">{app.unread}</span>}
-        </button>
-        <button role="tab" aria-selected={tab === "questions"} className={tab === "questions" ? "active" : ""} onClick={() => setTab("questions")}>
-          📝 Questions
-        </button>
-        <button role="tab" aria-selected={tab === "application"} className={tab === "application" ? "active" : ""} onClick={() => setTab("application")}>
-          📄 Application &amp; CV
-        </button>
-        <button role="tab" aria-selected={tab === "recordings"} className={tab === "recordings" ? "active" : ""} onClick={() => setTab("recordings")}>
-          🎬 Recordings
-        </button>
-      </div>
+      )}
 
       {tab === "recordings" && (
         <div className="admin-recordings">

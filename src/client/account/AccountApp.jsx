@@ -1,13 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState, Suspense, lazy } from "react";
-import { HOSTS } from "../data/siteData.js";
 import Header from "../components/Header.jsx";
 import {
   GUEST_STATUS, backendConfigured, getMyProfile, guestSignOut, myApplications, updateMyProfile
 } from "../admin/backend.js";
 import useUser from "../chat/useUser.js";
-import ChatThread, { HostsAvatar } from "../chat/ChatThread.jsx";
+import ChatThread from "../chat/ChatThread.jsx";
 // the Word-style editor is large, so it's only downloaded when the Questions tab is opened
 const QuestionsDoc = lazy(() => import("../questions/QuestionsDoc.jsx"));
 import { fmtWhen } from "../chat/time.js";
@@ -157,15 +156,30 @@ function ApplicationDetails({ app }) {
   );
 }
 
+// once the hosts invite the guest (or a recording time is confirmed) the chat shows a video-call button
+const invitedToCall = (app) => app.status === "invited" || app.status === "scheduled" || Boolean(app.recording_at);
+
 function ApplicationChat({ app, onChanged }) {
   return (
     <div className="acct-view">
       <ChatThread
         appId={app.id}
         role="guest"
-        title="The Accidental PhDs hosts"
-        subtitle={HOSTS.map((h) => h.name.split(" ")[0]).join(", ")}
-        avatar={<HostsAvatar />}
+        title="The Accidental PhDs"
+        actions={invitedToCall(app) ? (
+          <button
+            type="button"
+            className="cx-video-btn"
+            onClick={() => window.open(`/call/${app.id}`, "_blank")}
+            aria-label="Join the video call"
+            title="Join the video call"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="6" width="14" height="12" rx="2" />
+              <path d="m16 10 6-3v10l-6-3z" />
+            </svg>
+          </button>
+        ) : null}
         banner={app.recording_at ? <RecordingPin app={app} /> : null}
         otherLastReadAt={app.host_last_read_at}
         myLastReadAt={app.guest_last_read_at}
