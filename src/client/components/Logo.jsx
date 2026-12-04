@@ -1,8 +1,8 @@
 import { SITE_CONFIG } from "../data/siteData.js";
 
-export default function Logo({ className = "" }) {
+export default function Logo({ className = "", href = "#top" }) {
   return (
-    <a href="#top" className={`logo ${className}`} aria-label="The Accidental PhDs home">
+    <a href={href} className={`logo ${className}`} aria-label="The Accidental PhDs home">
       {SITE_CONFIG.logo ? (
         <img className="logo-img" src={SITE_CONFIG.logo} alt="" width="44" height="44" />
       ) : (

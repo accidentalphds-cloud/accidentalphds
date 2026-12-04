@@ -6,6 +6,7 @@ import CvPreview from "../components/CvPreview.jsx";
 import ChatThread, { Avatar } from "../chat/ChatThread.jsx";
 import GoogleButton from "../components/GoogleButton.jsx";
 import useConfirm from "../components/useConfirm.jsx";
+import Header from "../components/Header.jsx";
 // the Word-style editor is large, so it's only downloaded when the Questions tab is opened
 const QuestionsDoc = lazy(() => import("../questions/QuestionsDoc.jsx"));
 import { fmtWhen } from "../chat/time.js";
@@ -342,9 +343,9 @@ function Dashboard({ host, onSignOut }) {
   return (
     <div className="admin">
       {confirmDialog}
-      <header className="admin-top">
+      <Header base="/" />
+      <div className="admin-top">
         <div className="admin-top-left">
-          {SITE_CONFIG.logo && <img src={SITE_CONFIG.logo} alt="" className="logo-img" />}
           <div>
             <strong>Host dashboard</strong>
             <span className="admin-muted">Signed in as {host.email}</span>
@@ -352,10 +353,9 @@ function Dashboard({ host, onSignOut }) {
         </div>
         <div className="admin-top-right">
           <button className="btn btn-ghost btn-xs" onClick={load}>↻ Refresh</button>
-          <Link className="btn btn-ghost btn-xs" href="/">View website</Link>
           <button className="btn btn-ghost btn-xs" onClick={onSignOut}>Sign out</button>
         </div>
-      </header>
+      </div>
 
       {!backendConfigured && (
         <p className="admin-demo admin-demo-bar">

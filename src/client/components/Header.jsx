@@ -9,7 +9,8 @@ const LINKS = [
   ["#hosts", "Hosts"]
 ];
 
-export default function Header() {
+/** `base` is "/" on pages other than the home page, so the section links lead back to it */
+export default function Header({ base = "" }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const { user } = useUser();
@@ -21,7 +22,7 @@ export default function Header() {
   return (
     <header className="site-header">
       <div className="container nav-wrap">
-        <Logo />
+        <Logo href={base || "#top"} />
         <button
           className="nav-toggle"
           aria-label={open ? "Close menu" : "Open menu"}
@@ -34,14 +35,14 @@ export default function Header() {
         </button>
         <nav className={`nav ${open ? "open" : ""}`}>
           {LINKS.map(([href, label]) => (
-            <a key={href} href={href} onClick={close}>
+            <a key={href} href={base + href} onClick={close}>
               {label}
             </a>
           ))}
           <a href={account[0]} onClick={close} className="nav-account">
             {account[1]}
           </a>
-          <a href="#guest" className="btn btn-small" onClick={close}>
+          <a href={base + "#guest"} className="btn btn-small" onClick={close}>
             Be a Guest
           </a>
         </nav>
