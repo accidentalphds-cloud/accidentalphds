@@ -1251,7 +1251,7 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
 
 /* ---------- chat on touch screens ---------- */
 /* let a swipe on the chat move the page once the messages can't scroll further (contain trapped it) */
-@media (pointer: coarse) {
+@media (pointer: coarse), (any-pointer: coarse) {
   .cx-body { overscroll-behavior-y: auto; }
 }
 /* guest area: the chat fits below the site header and the tab row, so "Type a message" is always on screen
@@ -1294,3 +1294,13 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
 @keyframes cx-video-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 61, 127, .45); } 50% { box-shadow: 0 0 0 8px rgba(255, 61, 127, 0); } }
 @media (prefers-reduced-motion: reduce) { .cx-video-btn { animation: none; } }
 @media (max-width: 1200px) { .admin-tabs button { padding-left: 0.75rem; padding-right: 0.75rem; } }
+
+/* ---------- host dashboard chat: same as the guest area — the tab row stays under the site header and the chat
+   fits the screen, so "Type a message" is always visible and a swipe on the messages scrolls them ---------- */
+.admin-tabs { position: sticky; top: 70px; z-index: 5; background: var(--bg); scroll-margin-top: 70px; }
+.admin-detail > .cx { height: min(760px, calc(100dvh - 150px)); min-height: 360px; }
+
+/* ---------- recording room: hosts choose the name shown on their video ---------- */
+.cr-name input { color-scheme: dark; }
+.cr-name-picks { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+.cr-name-picks .chip { padding: 0.3rem 0.75rem; font-size: 0.8rem; }

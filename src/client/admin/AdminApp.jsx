@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, Suspense, lazy } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense, lazy } from "react";
 import { SITE_CONFIG } from "../data/siteData.js";
 import CvPreview from "../components/CvPreview.jsx";
 import ChatThread, { Avatar } from "../chat/ChatThread.jsx";
@@ -125,6 +125,21 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
     }
   };
 
+  // bring the tab row up under the site header so the whole chat, typing box included, is on screen
+  const tabsRef = useRef(null);
+  const openChat = () => setTab("chat");
+  useEffect(() => {
+    if (tab !== "chat") return;
+    // once the chat is drawn, scroll the page just enough that its bottom (the typing box) is on screen
+    const id = requestAnimationFrame(() => {
+      const cx = tabsRef.current?.parentElement?.querySelector(".cx");
+      if (!cx) return;
+      const overflow = cx.getBoundingClientRect().bottom - window.innerHeight + 12;
+      if (overflow > 0) window.scrollBy({ top: overflow });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [tab, app.id]);
+
   const profile = app.profile_link && safeUrl(app.profile_link);
   const facts = [
     ["Current role", app.role],
@@ -155,11 +170,11 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
         </div>
       </header>
 
-      <div className="admin-tabs" role="tablist">
+      <div className="admin-tabs" role="tablist" ref={tabsRef}>
         <button role="tab" aria-selected={tab === "status"} className={tab === "status" ? "active" : ""} onClick={() => setTab("status")}>
           📋 Status {dirty && tab !== "status" && <span className="admin-unsaved" title="Unsaved changes">•</span>}
         </button>
-        <button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>
+        <button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "active" : ""} onClick={openChat}>
           💬 Chat {app.unread > 0 && tab !== "chat" && <span className="unread-dot">{app.unread}</span>}
         </button>
         <button role="tab" aria-selected={tab === "questions"} className={tab === "questions" ? "active" : ""} onClick={() => setTab("questions")}>

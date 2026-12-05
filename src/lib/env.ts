@@ -23,7 +23,10 @@ const schema = z.object({
   R2_ACCESS_KEY_ID: z.string().default(""),
   R2_SECRET_ACCESS_KEY: z.string().default(""),
   R2_BUCKET: z.string().default("accidental-phds-recordings"),
-  R2_REGION: z.string().default("auto") // Cloudflare R2: "auto"; local RustFS: "us-east-1"
+  R2_REGION: z.string().default("auto"), // Cloudflare R2: "auto"; local RustFS: "us-east-1"
+  // recording room relay (TURN) for guests on mobile data / strict networks: Cloudflare Realtime TURN key
+  CLOUDFLARE_TURN_KEY_ID: z.string().default(""),
+  CLOUDFLARE_TURN_API_TOKEN: z.string().default("")
 });
 
 const parsed = schema.safeParse(process.env);

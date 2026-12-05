@@ -7,8 +7,9 @@
   (NEXT_PUBLIC_TURN_URLS comma-separated, NEXT_PUBLIC_TURN_USERNAME, NEXT_PUBLIC_TURN_CREDENTIAL) for strict networks.
 */
 
-export function iceServers() {
-  const servers = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+/** `extra`: relay (TURN) servers handed out by the server to people allowed in this room */
+export function iceServers(extra = []) {
+  const servers = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }, ...extra];
   const urls = process.env.NEXT_PUBLIC_TURN_URLS;
   if (urls) {
     servers.push({
@@ -27,7 +28,8 @@ export class Mesh {
    * onChange(peers[]): peers = [{ id, info, stream, connection }]
    * onEvent(msg): app-level messages (recording state, questions...)
    */
-  constructor({ me, signal, localStream, onChange, onEvent }) {
+  constructor({ me, signal, localStream, onChange, onEvent, iceServers: extraIce = [] }) {
+    this.extraIce = extraIce;
     this.me = me;
     this.signal = signal;
     this.localStream = localStream;
@@ -99,7 +101,7 @@ export class Mesh {
       this.emit();
       return p;
     }
-    const pc = new RTCPeerConnection({ iceServers: iceServers() });
+    const pc = new RTCPeerConnection({ iceServers: iceServers(this.extraIce) });
     p = { id, info: info || { name: "…" }, pc, stream: null, makingOffer: false, ignoreOffer: false, polite: this.me.id > id, failTimer: null };
     this.peers.set(id, p);
 

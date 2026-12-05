@@ -74,7 +74,6 @@ function Tile({ id, info, stream, isMe, speaking, connection, registerVideo }) {
       <div className="cr-tile-label">
         {!info.mic && <span className="cr-muted" title="Muted"><Ico name="micOff" /></span>}
         <span>{isMe ? `${info.name} (you)` : info.name}</span>
-        <em>{info.role === "host" ? "host" : "guest"}</em>
       </div>
       {info.screen && <span className="cr-tile-tag">Sharing screen</span>}
       {!isMe && connection && connection !== "connected" && (
@@ -98,6 +97,13 @@ function Lobby({ info, onJoin }) {
   const [level, setLevel] = useState(0);
   const [present, setPresent] = useState({});
   const streamRef = useRef(null);
+  // hosts share one account, so each host can say who they are in this call (remembered on this computer)
+  const isHost = info.me.role === "host";
+  const [myName, setMyName] = useState(() => {
+    if (!isHost) return info.me.name;
+    try { return localStorage.getItem("aphds-call-name") || ""; } catch { return ""; }
+  });
+  const shownName = myName.trim() || info.me.name;
 
   // start (or restart) the preview
   useEffect(() => {
@@ -145,7 +151,8 @@ function Lobby({ info, onJoin }) {
   const join = () => {
     const s = streamRef.current;
     streamRef.current = null; // the room owns it now
-    onJoin({ stream: s, mic, cam: cam && hasCam, test: useTest });
+    if (isHost) { try { localStorage.setItem("aphds-call-name", myName.trim()); } catch { /* private mode */ } }
+    onJoin({ stream: s, mic, cam: cam && hasCam, test: useTest, name: shownName.slice(0, 60) });
   };
 
   return (
@@ -154,10 +161,10 @@ function Lobby({ info, onJoin }) {
         <div className="cr-tile big">
           {stream && hasCam && cam ? <Video stream={stream} muted mirror={!useTest} /> : (
             <div className="cr-tile-avatar">
-              {info.me.role === "host" && hostPhoto(info.me.name) ? <img src={hostPhoto(info.me.name)} alt="" /> : <span>{initials(info.me.name)}</span>}
+              {isHost && hostPhoto(shownName) ? <img src={hostPhoto(shownName)} alt="" /> : <span>{initials(shownName)}</span>}
             </div>
           )}
-          <div className="cr-tile-label"><span>{info.me.name}</span><em>{info.me.role}</em></div>
+          <div className="cr-tile-label"><span>{shownName}</span></div>
         </div>
         <div className="cr-lobby-controls">
           <button className={`cr-ctl ${mic ? "" : "off"}`} onClick={() => setMic((m) => !m)} aria-label={mic ? "Mute" : "Unmute"}><Ico name={mic ? "mic" : "micOff"} /></button>
@@ -178,6 +185,25 @@ function Lobby({ info, onJoin }) {
           <Ico name="users" />
           {people.length ? `In the room: ${people.map((p) => p.name).join(", ")}` : "Nobody else is here yet"}
         </p>
+
+        {isHost && (
+          <label className="field cr-name">
+            <span>Your name in the call</span>
+            <input value={myName} maxLength={60} onChange={(e) => setMyName(e.target.value)} placeholder="e.g. Alok" />
+            {HOSTS.length > 0 && (
+              <div className="cr-name-picks">
+                {HOSTS.map((h) => {
+                  const first = h.name.split(" ")[0];
+                  return (
+                    <button type="button" key={h.name} className={`chip ${myName.trim() === first ? "active" : ""}`} onClick={() => setMyName(first)}>
+                      {first}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </label>
+        )}
 
         {error && <p className="form-error">{error}</p>}
 
@@ -260,7 +286,7 @@ function QuestionsPanel({ appId, role, asked, onToggle }) {
 /* ---------------- the call ---------------- */
 function Room({ info, initial, onLeave }) {
   const [myId] = useState(newId);
-  const [me, setMe] = useState({ id: myId, name: info.me.name, role: info.me.role, mic: initial.mic, cam: initial.cam, screen: false, test: !!initial.test });
+  const [me, setMe] = useState({ id: myId, name: initial.name || info.me.name, role: info.me.role, mic: initial.mic, cam: initial.cam, screen: false, test: !!initial.test });
   const [localStream, setLocalStream] = useState(initial.stream);
   const [peers, setPeers] = useState([]);
   const [speaking, setSpeaking] = useState({});
@@ -373,7 +399,7 @@ function Room({ info, initial, onLeave }) {
       try {
         sig = await openSignal(info.app.id, myId, (m) => mesh?.handle(m));
         if (!alive) { sig.close(); return; }
-        mesh = new Mesh({ me: stateRef.current.me, signal: sig, localStream: initial.stream, onChange: setPeers, onEvent });
+        mesh = new Mesh({ me: stateRef.current.me, signal: sig, localStream: initial.stream, onChange: setPeers, onEvent, iceServers: info.ice_servers });
         meshRef.current = mesh;
         mesh.start();
       } catch (e) {

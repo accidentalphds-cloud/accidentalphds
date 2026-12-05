@@ -1,5 +1,6 @@
 import { requireUser, route } from "@/lib/api";
 import { displayName, getApplicationFor } from "@/lib/data";
+import { turnServers } from "@/lib/turn";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -10,6 +11,7 @@ export const GET = route<Ctx>(async (req, ctx) => {
   const app = await getApplicationFor(user, id);
   return Response.json({
     app: { id: app._id, name: app.name, topic: app.topic, recording_at: app.recording_at, user_id: app.user_id },
-    me: { name: await displayName(user), role: user.role }
+    me: { name: await displayName(user), role: user.role },
+    ice_servers: await turnServers()
   });
 });
