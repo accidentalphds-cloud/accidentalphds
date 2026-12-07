@@ -1304,3 +1304,8 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
 .cr-name input { color-scheme: dark; }
 .cr-name-picks { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
 .cr-name-picks .chip { padding: 0.3rem 0.75rem; font-size: 0.8rem; }
+
+/* ---------- dashboard and guest chat: page and messages scroll as one ----------
+   Scrolling over the chat moves the messages; once they reach the top or bottom the page carries on
+   (contain used to stop the page there). The call room's side panel keeps its own scroll. */
+.admin-detail > .cx .cx-body, .acct-view .cx .cx-body { overscroll-behavior-y: auto; }

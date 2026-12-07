@@ -169,6 +169,24 @@ export default function ChatThread({
   const [atBottom, setAtBottom] = useState(true);
 
   const bodyRef = useRef(null);
+
+  // page and messages scroll as one: once the messages reach the top or bottom, the wheel moves the page
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || el.closest(".cr-panel-body")) return; // the call room's side panel keeps its own scroll
+    const onWheel = (e) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+      const atTop = el.scrollTop <= 0;
+      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+      if ((e.deltaY < 0 && atTop) || (e.deltaY > 0 && atBottom)) {
+        e.preventDefault();
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+        window.scrollBy({ top: e.deltaY * unit });
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
   const onChangedRef = useRef(onChanged);
   onChangedRef.current = onChanged;
   const inputRef = useRef(null);
