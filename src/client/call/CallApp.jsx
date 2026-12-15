@@ -64,7 +64,7 @@ function Tile({ id, info, stream, isMe, speaking, connection, registerVideo }) {
     return () => registerVideo(id, null);
   }, [stream, id, registerVideo]);
   return (
-    <div className={`cr-tile ${speaking ? "speaking" : ""} ${camOn ? "" : "no-cam"}`}>
+    <div className={`cr-tile ${speaking ? "speaking" : ""} ${camOn ? "" : "no-cam"} ${isMe ? "me" : ""} ${info.screen ? "screen" : ""}`}>
       <video ref={ref} autoPlay playsInline muted={isMe} className={isMe && !info.screen && !info.test ? "mirror" : ""} style={{ opacity: camOn ? 1 : 0 }} />
       {!camOn && (
         <div className="cr-tile-avatar">
