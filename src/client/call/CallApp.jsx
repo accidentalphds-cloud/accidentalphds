@@ -524,9 +524,27 @@ function Room({ info, initial, onLeave }) {
     localStream.getAudioTracks().forEach((t) => (t.enabled = on));
     update({ mic: on });
   };
-  const toggleCam = () => {
-    if (!cameraTrack.current) return flash("No camera available");
+  const toggleCam = async () => {
     const on = !me.cam;
+    const old = cameraTrack.current;
+    // phones often stop the camera (app switch, lock screen, another app took it): start it again
+    if (on && !me.test && (!old || old.readyState === "ended")) {
+      try {
+        const fresh = await getMedia({ videoOnly: true });
+        const track = fresh.getVideoTracks()[0];
+        if (!track) return flash("No camera available");
+        if (old) initial.stream.removeTrack(old);
+        initial.stream.addTrack(track);
+        cameraTrack.current = track;
+        if (!me.screen) {
+          await meshRef.current?.replaceVideoTrack(track);
+          setLocalStream(new MediaStream(initial.stream.getTracks()));
+        }
+      } catch (e) {
+        return setError(mediaErrorText(e));
+      }
+    }
+    if (!cameraTrack.current) return flash("No camera available");
     cameraTrack.current.enabled = on;
     update({ cam: on });
   };

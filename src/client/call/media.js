@@ -3,12 +3,13 @@
 export const AUDIO_CONSTRAINTS = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 
 /** Real camera + mic (falls back to mic-only if there's no camera) */
-export async function getMedia({ camId, micId } = {}) {
+export async function getMedia({ camId, micId, videoOnly = false } = {}) {
   const audio = { ...AUDIO_CONSTRAINTS, ...(micId ? { deviceId: { exact: micId } } : {}) };
   const video = {
     width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 },
     ...(camId ? { deviceId: { exact: camId } } : {})
   };
+  if (videoOnly) return navigator.mediaDevices.getUserMedia({ video });
   try {
     return await navigator.mediaDevices.getUserMedia({ audio, video });
   } catch (err) {
