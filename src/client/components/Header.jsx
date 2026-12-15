@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Logo from "./Logo.jsx";
 import useUser from "../chat/useUser.js";
+import { useInstallPrompt } from "./AppInstall.jsx";
 
 const LINKS = [
   ["#latest", "Episodes"],
@@ -14,6 +15,7 @@ export default function Header({ base = "" }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const { user } = useUser();
+  const { canInstall, install } = useInstallPrompt();
   const host = Boolean(user?.isHost);
   const guest = user && !host;
   // hosts get a shortcut to their dashboard; /admin itself still checks the role on the server
@@ -39,6 +41,11 @@ export default function Header({ base = "" }) {
               {label}
             </a>
           ))}
+          {canInstall && (
+            <button type="button" className="nav-install" onClick={() => { close(); install(); }}>
+              📲 Install app
+            </button>
+          )}
           <a href={account[0]} onClick={close} className="nav-account">
             {account[1]}
           </a>

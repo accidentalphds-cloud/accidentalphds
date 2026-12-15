@@ -1329,3 +1329,14 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
   box-shadow: 0 12px 40px rgba(0, 0, 0, .5); max-width: calc(100vw - 2rem);
 }
 .cr-knock > div { display: flex; gap: 0.4rem; }
+
+/* ---------- installable app: "Install app" in the header (Chrome / Edge / Android) ---------- */
+.nav-install {
+  font: 600 0.9rem var(--font-body); color: var(--text); cursor: pointer; white-space: nowrap;
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.45rem 0.9rem;
+}
+.nav-install:hover { border-color: var(--text); }
+/* installed app on iPhone: keep content clear of the notch / status bar */
+@media (display-mode: standalone) {
+  .site-header { padding-top: env(safe-area-inset-top); }
+}

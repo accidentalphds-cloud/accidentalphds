@@ -1,13 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import { getHosts } from "@/lib/content";
 import { ContentProvider } from "@/client/data/siteData";
+import AppInstall from "@/client/components/AppInstall";
 import "./site.css";
 
 export const metadata: Metadata = {
   title: "The Accidental PhDs | Podcast",
   description:
     "The Accidental PhDs: a podcast by three researchers talking honestly about research, academia, careers and life.",
-  icons: { icon: "/favicon.png" }
+  applicationName: "The Accidental PhDs",
+  icons: { icon: "/favicon.png", apple: "/icons/apple-touch-icon.png" },
+  // installed on iPhone / iPad: opens full-screen with the app's own name
+  appleWebApp: { capable: true, title: "Accidental PhDs", statusBarStyle: "black-translucent" }
 };
 
 export const viewport: Viewport = { themeColor: "#0a0a0f" };
@@ -27,6 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <ContentProvider hosts={hosts}>{children}</ContentProvider>
+        <AppInstall />
       </body>
     </html>
   );
