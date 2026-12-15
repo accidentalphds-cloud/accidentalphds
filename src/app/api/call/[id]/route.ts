@@ -1,6 +1,7 @@
 import { requireUser, route } from "@/lib/api";
 import { displayName, getApplicationFor } from "@/lib/data";
 import { turnServers } from "@/lib/turn";
+import { isAdmitted } from "@/lib/waiting-room";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -12,6 +13,8 @@ export const GET = route<Ctx>(async (req, ctx) => {
   return Response.json({
     app: { id: app._id, name: app.name, topic: app.topic, recording_at: app.recording_at, user_id: app.user_id },
     me: { name: await displayName(user), role: user.role },
-    ice_servers: await turnServers()
+    ice_servers: await turnServers(),
+    // guests wait in the waiting room until a host lets them in (hosts never wait)
+    admitted: user.role === "host" ? true : await isAdmitted(id)
   });
 });

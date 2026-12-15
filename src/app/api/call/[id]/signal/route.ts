@@ -1,7 +1,8 @@
 import { ApiError, rateLimit, requireUser, route } from "@/lib/api";
 import { displayName, getApplicationFor } from "@/lib/data";
 import { publish } from "@/lib/realtime";
-import { HOST_ONLY_SIGNALS, signalSchema } from "@/lib/validation";
+import { isAdmitted, setAdmitted } from "@/lib/waiting-room";
+import { HOST_ONLY_SIGNALS, WAITING_ROOM_SIGNALS, signalSchema } from "@/lib/validation";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -23,6 +24,12 @@ export const POST = route<Ctx>(async (req, ctx) => {
   }
   const msg = signalSchema.parse(raw);
   if (HOST_ONLY_SIGNALS.has(msg.type) && user.role !== "host") throw new ApiError(403, "Only hosts can do this");
+  // waiting room: until a host lets them in, the guest can only knock (no video connection)
+  if (user.role === "guest" && !WAITING_ROOM_SIGNALS.has(msg.type) && !(await isAdmitted(id))) {
+    throw new ApiError(403, "Waiting for the hosts to let you in");
+  }
+  if (msg.type === "admit") await setAdmitted(id, true);
+  if (msg.type === "deny") await setAdmitted(id, false);
   await publish(`call:${id}`, { ...msg, sender: { role: user.role, name: await displayName(user) } });
   return new Response(null, { status: 204 });
 });

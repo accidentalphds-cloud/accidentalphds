@@ -104,6 +104,11 @@ function Lobby({ info, onJoin }) {
     try { return localStorage.getItem("aphds-call-name") || ""; } catch { return ""; }
   });
   const shownName = myName.trim() || info.me.name;
+  // waiting room: a guest knocks and waits until a host in the call lets them in
+  const [waiting, setWaiting] = useState("no"); // no | waiting | denied
+  const sigRef = useRef(null);
+  const lobbyIdRef = useRef(null);
+  const enterRef = useRef(null);
 
   // start (or restart) the preview
   useEffect(() => {
@@ -134,26 +139,41 @@ function Lobby({ info, onJoin }) {
     let sig;
     let alive = true;
     const id = newId();
+    lobbyIdRef.current = id;
     openSignal(info.app.id, id, (m) => {
       if (m.type === "present" && alive) setPresent((p) => ({ ...p, [m.from]: m.info }));
+      if (m.type === "admit" && m.guest === id && alive) enterRef.current?.();
+      if (m.type === "deny" && m.guest === id && alive) setWaiting("denied");
       if (m.type === "resync" && alive) sig?.send({ type: "who" }); // reconnected: ask again who's here
     }).then((s) => {
       sig = s;
-      if (alive) s.send({ type: "who" });
+      if (alive) { sigRef.current = s; s.send({ type: "who" }); }
       else s.close();
     }).catch(() => {});
-    return () => { alive = false; sig?.close(); };
+    return () => { alive = false; sig?.close(); if (sigRef.current === sig) sigRef.current = null; };
   }, [info.app.id]);
 
   const people = Object.values(present);
   const hasCam = stream?.getVideoTracks().length > 0;
 
-  const join = () => {
+  // knock every few seconds while waiting, so a host who joins later still sees the guest
+  useEffect(() => {
+    if (waiting !== "waiting") return;
+    const knock = () => sigRef.current?.send({ type: "knock", info: { name: shownName } });
+    knock();
+    const t = setInterval(knock, 4000);
+    return () => clearInterval(t);
+  }, [waiting, shownName]);
+
+  const enter = () => {
     const s = streamRef.current;
     streamRef.current = null; // the room owns it now
     if (isHost) { try { localStorage.setItem("aphds-call-name", myName.trim()); } catch { /* private mode */ } }
     onJoin({ stream: s, mic, cam: cam && hasCam, test: useTest, name: shownName.slice(0, 60) });
   };
+  enterRef.current = enter;
+  // hosts (and a guest already let in, e.g. after a refresh) go straight in; other guests wait
+  const join = () => (isHost || info.admitted ? enter() : setWaiting("waiting"));
 
   return (
     <div className="cr-lobby">
@@ -228,7 +248,23 @@ function Lobby({ info, onJoin }) {
           <span>Use test video instead of my camera (no camera / testing)</span>
         </label>
 
-        <button className="btn btn-primary btn-block" onClick={join} disabled={!stream}>Join now</button>
+        {waiting === "waiting" ? (
+          <div className="cr-wait">
+            <span className="cr-wait-dots" aria-hidden="true"><i /><i /><i /></span>
+            <div>
+              <strong>Waiting for the hosts to let you in…</strong>
+              <p>The hosts can see you're here. Please stay on this page.</p>
+            </div>
+            <button className="btn btn-ghost btn-xs" onClick={() => setWaiting("no")}>Cancel</button>
+          </div>
+        ) : (
+          <>
+            {waiting === "denied" && <p className="form-error">The hosts couldn't let you in right now. Please check your chat with them.</p>}
+            <button className="btn btn-primary btn-block" onClick={join} disabled={!stream}>
+              {isHost || info.admitted ? "Join now" : waiting === "denied" ? "Ask to join again" : "Ask to join"}
+            </button>
+          </>
+        )}
         <p className="cr-hint">Use Chrome or Edge, wear headphones, and keep this tab open during the recording.</p>
         {!backendConfigured && <p className="admin-demo"><strong>Demo mode:</strong> calls work between tabs of this browser only. Connect Supabase to call other computers.</p>}
 
@@ -300,6 +336,7 @@ function Room({ info, initial, onLeave }) {
   });
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [knocks, setKnocks] = useState({}); // guests in the waiting room: { lobbyId: { name, at } }
   const [confirmDialog, ask] = useConfirm();
 
   const meshRef = useRef(null);
@@ -386,9 +423,31 @@ function Room({ info, initial, onLeave }) {
       case "q":
         setAsked(m.asked || []);
         break;
+      case "knock":
+        if (s.me.role === "host") setKnocks((k) => ({ ...k, [m.from]: { name: m.info?.name || m.sender?.name || "The guest", at: Date.now() } }));
+        break;
+      case "admit":
+      case "deny": // another host answered
+        setKnocks((k) => { const n = { ...k }; delete n[m.guest]; return n; });
+        break;
       default:
     }
   }, [startMyRecorder, stopMyRecorder]);
+
+  // a guest who stops knocking (closed the page, cancelled) drops off the list
+  useEffect(() => {
+    if (me.role !== "host") return;
+    const t = setInterval(() => setKnocks((k) => {
+      const fresh = Object.fromEntries(Object.entries(k).filter(([, v]) => Date.now() - v.at < 12000));
+      return Object.keys(fresh).length === Object.keys(k).length ? k : fresh;
+    }), 3000);
+    return () => clearInterval(t);
+  }, [me.role]);
+
+  const answerKnock = (guestId, admit) => {
+    meshRef.current?.broadcast({ type: admit ? "admit" : "deny", guest: guestId });
+    setKnocks((k) => { const n = { ...k }; delete n[guestId]; return n; });
+  };
 
   /* ----- connect ----- */
   useEffect(() => {
@@ -571,6 +630,15 @@ function Room({ info, initial, onLeave }) {
 
       {rec.on && me.role === "guest" && <div className="cr-banner">🔴 This conversation is being recorded by the hosts.</div>}
       {notice && <div className="cr-toast">{notice}</div>}
+      {me.role === "host" && Object.entries(knocks).map(([gid, k]) => (
+        <div key={gid} className="cr-knock" role="alert">
+          <span>🚪 <strong>{k.name}</strong> is in the waiting room</span>
+          <div>
+            <button className="cx-btn primary" onClick={() => answerKnock(gid, true)}>Admit</button>
+            <button className="cx-btn" onClick={() => answerKnock(gid, false)}>Deny</button>
+          </div>
+        </div>
+      ))}
       {error && <div className="cr-error">{error} <button onClick={() => setError("")} aria-label="Dismiss">✕</button></div>}
 
       <div className="cr-stage">
@@ -692,7 +760,8 @@ export default function CallApp({ appId }) {
   }
   if (!info) return <div className="cr-end"><p className="admin-muted">Opening the recording room…</p></div>;
 
-  if (phase === "lobby") return <Lobby info={info} onJoin={(j) => { setJoinWith(j); setPhase("room"); }} />;
+  // once in, a guest stays let in for this visit (rejoining after leaving doesn't mean waiting again)
+  if (phase === "lobby") return <Lobby info={info} onJoin={(j) => { setJoinWith(j); setInfo((i) => ({ ...i, admitted: true })); setPhase("room"); }} />;
   if (phase === "room") return <Room info={info} initial={joinWith} onLeave={(r) => { setResults(r); setPhase("ended"); }} />;
   return <EndScreen info={info} results={results} onRejoin={() => setPhase("lobby")} />;
 }

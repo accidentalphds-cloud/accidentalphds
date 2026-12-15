@@ -131,7 +131,7 @@ export const questionsApproveSchema = z
   .strict();
 
 /* ---------- call signalling ---------- */
-const SIGNAL_TYPES = ["hello", "here", "state", "desc", "ice", "bye", "who", "present", "rec", "q"] as const;
+const SIGNAL_TYPES = ["hello", "here", "state", "desc", "ice", "bye", "who", "present", "rec", "q", "knock", "admit", "deny"] as const;
 export const signalSchema = z
   .looseObject({
     type: z.enum(SIGNAL_TYPES),
@@ -139,7 +139,9 @@ export const signalSchema = z
     to: z.string().min(8).max(64).optional()
   })
   .refine((v) => JSON.stringify(v).length <= 64_000, "Signal message too large");
-export const HOST_ONLY_SIGNALS = new Set(["rec", "q"]);
+export const HOST_ONLY_SIGNALS = new Set(["rec", "q", "admit", "deny"]);
+/** what a guest may send from the waiting room, before a host lets them in */
+export const WAITING_ROOM_SIGNALS = new Set(["knock", "who", "bye"]);
 
 /* ---------- recordings ---------- */
 export const recordingCreateSchema = z
