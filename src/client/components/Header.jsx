@@ -17,7 +17,7 @@ export default function Header({ base = "" }) {
   const host = Boolean(user?.isHost);
   const guest = user && !host;
   // hosts get a shortcut to their dashboard; /admin itself still checks the role on the server
-  const account = host ? ["/admin", "Host dashboard"] : guest ? ["/account", "👤 My profile"] : ["/account", "Log in"];
+  const account = host ? ["/admin", "Admin"] : guest ? ["/account", "👤 My profile"] : ["/account", "Log in"];
 
   return (
     <header className="site-header">

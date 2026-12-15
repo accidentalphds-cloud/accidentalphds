@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import ClientOnly from "@/client/ClientOnly";
 import AdminApp from "@/client/admin/AdminApp";
 
-export const metadata: Metadata = { title: "Host dashboard | The Accidental PhDs", robots: { index: false } };
+export const metadata: Metadata = { title: "Admin | The Accidental PhDs", robots: { index: false } };
 
 /* Host dashboard: every application, chat, questions, notes, recordings */
 export default function AdminPage() {

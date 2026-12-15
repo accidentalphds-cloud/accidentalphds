@@ -257,7 +257,7 @@ export default function AccountApp() {
 
       {!loading && user?.isHost && (
         <div className="acct-center">
-          <p>You're signed in with a host account. <a href="/admin">Open the host dashboard</a>.</p>
+          <p>You're signed in with a host account. <a href="/admin">Open the admin page</a>.</p>
         </div>
       )}
 

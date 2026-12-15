@@ -661,7 +661,7 @@ function EndScreen({ info, results, onRejoin }) {
         {info.me.role === "host" && <SavedRecordings appId={info.app.id} info={info} title="All recordings of this episode on this computer" />}
         <div className="cr-end-actions">
           <button className="btn btn-ghost" onClick={onRejoin}>Rejoin the call</button>
-          <a className="btn btn-primary" href={back}>{info.me.role === "host" ? "Back to dashboard" : "Back to my profile"}</a>
+          <a className="btn btn-primary" href={back}>{info.me.role === "host" ? "Back to admin" : "Back to my profile"}</a>
         </div>
       </div>
     </div>

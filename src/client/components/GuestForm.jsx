@@ -56,7 +56,7 @@ export default function GuestForm() {
   else if (user.isHost)
     right = (
       <div className="guest-form">
-        <p>You're signed in with a host account. <a href="/admin">Open the host dashboard</a> to read applications.</p>
+        <p>You're signed in with a host account. <a href="/admin">Open the admin page</a> to read applications.</p>
       </div>
     );
   else right = <ApplicationForm key={profile.id} profile={profile} accountEmail={user.email} />;

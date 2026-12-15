@@ -171,6 +171,9 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
       </header>
 
       <div className="admin-tabs" role="tablist" ref={tabsRef}>
+        <button role="tab" aria-selected={tab === "application"} className={tab === "application" ? "active" : ""} onClick={() => setTab("application")}>
+          📄 Application
+        </button>
         <button role="tab" aria-selected={tab === "status"} className={tab === "status" ? "active" : ""} onClick={() => setTab("status")}>
           📋 Status {dirty && tab !== "status" && <span className="admin-unsaved" title="Unsaved changes">•</span>}
         </button>
@@ -179,9 +182,6 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
         </button>
         <button role="tab" aria-selected={tab === "questions"} className={tab === "questions" ? "active" : ""} onClick={() => setTab("questions")}>
           📝 Questions
-        </button>
-        <button role="tab" aria-selected={tab === "application"} className={tab === "application" ? "active" : ""} onClick={() => setTab("application")}>
-          📄 Application
         </button>
         <button
           className="admin-call-btn"
@@ -499,7 +499,7 @@ export default function AdminApp() {
   const [host, setHost] = useState(undefined); // undefined = checking
 
   useEffect(() => {
-    document.title = "Host dashboard | The Accidental PhDs";
+    document.title = "Admin | The Accidental PhDs";
     currentHost().then(setHost).catch(() => setHost(null));
     return () => { document.title = "The Accidental PhDs | Podcast"; };
   }, []);
