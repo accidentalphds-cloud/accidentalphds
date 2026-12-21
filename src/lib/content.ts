@@ -40,5 +40,8 @@ export async function getHosts(): Promise<Host[]> {
   "use cache";
   cacheLife("minutes");
   cacheTag("content");
-  return orFallback(async () => (await db.collection("hosts").find({}, { projection: { _id: 0, email: 0 } }).sort({ order: 1 }).toArray()) as unknown as Host[], HOSTS);
+  const rows = await orFallback(async () => (await db.collection("hosts").find({}, { projection: { _id: 0, email: 0 } }).sort({ order: 1 }).toArray()) as unknown as Host[], HOSTS);
+  // bios are kept in seed-data.ts (edited there), so they win over older copies in the database
+  const bioByName = new Map(HOSTS.map((h) => [h.name, h.bio]));
+  return rows.map((h) => ({ ...h, bio: bioByName.get(h.name) ?? h.bio }));
 }
