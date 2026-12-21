@@ -10,9 +10,10 @@ export const authClient = createAuthClient();
 export const backendConfigured = true; // there's always a real backend now (kept for older screens)
 
 /* ---------------- request helper ---------------- */
-export async function api(path, { method = "GET", body, raw, headers } = {}) {
+export async function api(path, { method = "GET", body, raw, headers, keepalive } = {}) {
   const res = await fetch(path, {
     method,
+    keepalive,
     credentials: "same-origin",
     headers: raw ? headers : body !== undefined ? { "Content-Type": "application/json", ...headers } : headers,
     body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined)
@@ -290,7 +291,8 @@ export async function getCallInfo(appId) {
 }
 
 export async function sendSignal(appId, msg) {
-  await api(`/api/call/${encodeURIComponent(appId)}/signal`, { method: "POST", body: msg });
+  // "bye" is sent while the tab closes: keepalive lets it finish after the page is gone
+  await api(`/api/call/${encodeURIComponent(appId)}/signal`, { method: "POST", body: msg, keepalive: msg.type === "bye" });
 }
 
 /* ---------------- cloud recordings (Cloudflare R2) ---------------- */

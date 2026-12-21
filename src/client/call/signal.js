@@ -42,6 +42,8 @@ export async function openSignal(roomId, myId, onMessage) {
   // send in order, one at a time (offers before their ICE candidates)
   let queue = Promise.resolve();
   const send = (m) => {
+    // leaving: go straight away (the tab may be closing), don't wait behind other messages
+    if (m.type === "bye") return sendSignal(roomId, { ...m, from: myId }).catch(() => {});
     queue = queue.then(() => sendSignal(roomId, { ...m, from: myId })).catch((err) => console.warn("signal", err.message));
     return queue;
   };

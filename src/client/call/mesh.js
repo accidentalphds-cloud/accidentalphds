@@ -84,7 +84,7 @@ export class Mesh {
         await this.onDescription(msg.from, msg.description, msg.info);
         break;
       case "ice":
-        await this.onIce(msg.from, msg.candidate);
+        await this.onIce(msg.from, msg.candidates || (msg.candidate ? [msg.candidate] : []));
         break;
       case "bye":
         this.removePeer(msg.from);
@@ -102,7 +102,7 @@ export class Mesh {
       return p;
     }
     const pc = new RTCPeerConnection({ iceServers: iceServers(this.extraIce) });
-    p = { id, info: info || { name: "…" }, pc, stream: null, makingOffer: false, ignoreOffer: false, polite: this.me.id > id, failTimer: null };
+    p = { id, info: info || { name: "…" }, pc, stream: null, makingOffer: false, ignoreOffer: false, polite: this.me.id > id, failTimer: null, outIce: [], iceTimer: null, inIce: [] };
     this.peers.set(id, p);
 
     this.localStream.getTracks().forEach((t) => pc.addTrack(t, this.localStream));
@@ -118,8 +118,12 @@ export class Mesh {
         p.makingOffer = false;
       }
     };
+    // with a relay there can be dozens of candidates: send them in small batches, so the offer/answer
+    // (which the other side needs first) never waits behind a long line of one-by-one messages
     pc.onicecandidate = ({ candidate }) => {
-      if (candidate) this.signal.send({ type: "ice", to: id, candidate: candidate.toJSON() });
+      if (candidate) p.outIce.push(candidate.toJSON());
+      if (!candidate) return this.flushIce(p); // gathering finished
+      if (!p.iceTimer) p.iceTimer = setTimeout(() => this.flushIce(p), 150);
     };
     pc.ontrack = ({ track, streams }) => {
       p.stream = streams[0] || new MediaStream([track]);
@@ -148,6 +152,8 @@ export class Mesh {
       p.ignoreOffer = !p.polite && collision;
       if (p.ignoreOffer) return;
       await pc.setRemoteDescription(description);
+      const early = p.inIce.splice(0);
+      for (const c of early) await pc.addIceCandidate(c).catch(() => {});
       if (description.type === "offer") {
         await pc.setLocalDescription();
         this.signal.send({ type: "desc", to: from, description: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }, info: this.me });
@@ -157,13 +163,24 @@ export class Mesh {
     }
   }
 
-  async onIce(from, candidate) {
+  flushIce(p) {
+    clearTimeout(p.iceTimer);
+    p.iceTimer = null;
+    if (!p.outIce.length || this.closed) return;
+    this.signal.send({ type: "ice", to: p.id, candidates: p.outIce.splice(0) });
+  }
+
+  async onIce(from, candidates) {
     const p = this.peers.get(from);
     if (!p) return;
-    try {
-      await p.pc.addIceCandidate(candidate);
-    } catch (e) {
-      if (!p.ignoreOffer) console.warn("ice", e);
+    for (const candidate of candidates) {
+      // arrived before the offer/answer it belongs to: keep it until that is set
+      if (!p.pc.remoteDescription) { if (!p.ignoreOffer) p.inIce.push(candidate); continue; }
+      try {
+        await p.pc.addIceCandidate(candidate);
+      } catch (e) {
+        if (!p.ignoreOffer) console.warn("ice", e);
+      }
     }
   }
 
@@ -180,6 +197,7 @@ export class Mesh {
     const p = this.peers.get(id);
     if (!p) return;
     clearTimeout(p.failTimer);
+    clearTimeout(p.iceTimer);
     try { p.pc.close(); } catch { /* already closed */ }
     this.peers.delete(id);
     this.onEvent?.({ type: "left", from: id, info: p.info });

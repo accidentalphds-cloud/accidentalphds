@@ -1373,3 +1373,8 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
   .cr-ctl { width: 44px; height: 44px; }
   .cr-ctl.leave { width: 56px; }
 }
+
+/* admin list: long message previews must shorten with "…" instead of widening the cards */
+.admin-list ul { grid-template-columns: minmax(0, 1fr); }
+.admin-row { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.admin-row-preview .admin-row-meta, .admin-row-preview .unread-dot { flex-shrink: 0; white-space: nowrap; }
