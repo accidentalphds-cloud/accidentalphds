@@ -4,6 +4,15 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // one address for everyone: www and the old vercel.app address forward to accidentalphds.com
+  async redirects() {
+    return ["www.accidentalphds.com", "accidentalphds.vercel.app"].map((host) => ({
+      source: "/:path*",
+      has: [{ type: "host" as const, value: host }],
+      destination: "https://accidentalphds.com/:path*",
+      permanent: true
+    }));
+  },
   async headers() {
     return [
       {
