@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { EPISODES } from "./data/siteData.js";
-import { splitEpisodes, startOfToday } from "./utils.js";
+import { EPISODES, VIDEOS } from "./data/siteData.js";
+import { channelFeed, splitEpisodes, startOfToday } from "./utils.js";
 import ScienceBackground from "./components/ScienceBackground.jsx";
 import Header from "./components/Header.jsx";
 import Hero from "./components/Hero.jsx";
@@ -15,6 +15,7 @@ import Footer from "./components/Footer.jsx";
 export default function App() {
   const [today] = useState(startOfToday);
   const { all, released, upcoming } = useMemo(() => splitEpisodes(EPISODES, today), [today]);
+  const feed = useMemo(() => channelFeed(released, VIDEOS), [released]);
 
   // Coming back from the profile/dashboard pages with a link like "#guest": scroll to that section
   useEffect(() => {
@@ -28,7 +29,7 @@ export default function App() {
       <Header />
       <main id="top">
         <Hero latest={released[0]} releasedCount={released.length} next={upcoming[0]} />
-        <LatestEpisodes episodes={released} />
+        <LatestEpisodes episodes={feed} />
         <UpcomingEpisodes episodes={upcoming} today={today} />
         <Insights episodes={all} today={today} />
         <Hosts />

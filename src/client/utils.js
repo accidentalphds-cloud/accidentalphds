@@ -50,3 +50,29 @@ export const splitEpisodes = (episodes, today) => {
 
 /** Badge text: custom label (e.g. "Meet the Minds · Ep 1") or "Ep 3" */
 export const epLabel = (ep) => ep.label || `Ep ${ep.number}`;
+
+/** "Title| Name #phd #isro" -> "Title | Name" */
+const cleanTitle = (t) =>
+  t.replace(/#[\p{L}\p{N}_]+/gu, "").replace(/\s*\|\s*/g, " | ").replace(/\s{2,}/g, " ").replace(/[\s|]+$/, "").trim();
+
+/**
+ * Everything published so far, newest first: the channel's full-length videos plus released
+ * episodes that aren't in the channel feed. A video that is one of our episodes keeps the episode's details.
+ */
+export const channelFeed = (released, videos) => {
+  const byVideo = new Map(released.filter((e) => ytId(e.youtubeUrl)).map((e) => [ytId(e.youtubeUrl), e]));
+  const used = new Set();
+  const items = videos.map((v) => {
+    const ep = byVideo.get(v.id);
+    if (ep) {
+      used.add(ep);
+      return { ...ep, key: `ep-${ep.number}` };
+    }
+    return {
+      key: v.id, title: cleanTitle(v.title), youtubeUrl: v.url, date: parseDate(v.published.slice(0, 10)),
+      label: "Video", guest: "", description: "", number: 0, duration: ""
+    };
+  });
+  for (const e of released) if (!used.has(e)) items.push({ ...e, key: `ep-${e.number}` });
+  return items.sort((a, b) => b.date - a.date);
+};

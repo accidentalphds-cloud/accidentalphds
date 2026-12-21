@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getEpisodes, getInsights } from "@/lib/content";
+import { getChannelVideos } from "@/lib/youtube";
 import { ContentProvider } from "@/client/data/siteData";
 import App from "@/client/App";
 
@@ -18,9 +19,9 @@ export default function HomePage() {
 
 async function Home() {
   await connection(); // render at request time: "today" must be the visitor's today, not the build day
-  const [episodes, insights] = await Promise.all([getEpisodes(), getInsights()]);
+  const [episodes, insights, videos] = await Promise.all([getEpisodes(), getInsights(), getChannelVideos()]);
   return (
-    <ContentProvider episodes={episodes} insights={insights}>
+    <ContentProvider episodes={episodes} insights={insights} videos={videos}>
       <App />
     </ContentProvider>
   );
