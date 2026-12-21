@@ -29,6 +29,7 @@ export interface Insight {
   title: string;
   text: string;
   episode: number;
+  start?: number; // seconds into the episode where this is discussed
 }
 export interface Host {
   name: string;

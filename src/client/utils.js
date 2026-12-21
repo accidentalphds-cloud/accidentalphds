@@ -26,7 +26,15 @@ export const ytId = (url) => {
   return m ? m[1] : null;
 };
 
-export const watchUrl = (ep) => ep.youtubeUrl || SITE_CONFIG.youtubeChannel || "#";
+/** Episode link; with start (seconds) the video opens at that moment */
+export const watchUrl = (ep, start) => {
+  const id = ytId(ep.youtubeUrl);
+  if (id && start > 0) return `https://www.youtube.com/watch?v=${id}&t=${Math.floor(start)}s`;
+  return ep.youtubeUrl || SITE_CONFIG.youtubeChannel || "#";
+};
+
+/** 874 -> "14:34" */
+export const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** Split episodes into released (newest first) and upcoming (soonest first) */
 // Episodes with no releaseDate count as upcoming ("Date TBA") and are listed after dated ones.

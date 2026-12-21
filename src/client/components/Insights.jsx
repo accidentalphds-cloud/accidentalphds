@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { INSIGHTS } from "../data/siteData.js";
-import { epLabel, watchUrl } from "../utils.js";
+import { epLabel, fmtTime, watchUrl } from "../utils.js";
 
 export default function Insights({ episodes, today }) {
   const [topic, setTopic] = useState("All");
@@ -43,8 +43,8 @@ export default function Insights({ episodes, today }) {
                 <h3>{ins.title}</h3>
                 <p>{ins.text}</p>
                 {ep && ep.date && ep.date <= today && (
-                  <a className="insight-source" href={watchUrl(ep)} target="_blank" rel="noopener noreferrer">
-                    From {epLabel(ep)}: {ep.title} →
+                  <a className="insight-source" href={watchUrl(ep, ins.start)} target="_blank" rel="noopener noreferrer">
+                    From {epLabel(ep)}: {ep.title}{ins.start > 0 ? ` · watch at ${fmtTime(ins.start)}` : ""} →
                   </a>
                 )}
               </article>

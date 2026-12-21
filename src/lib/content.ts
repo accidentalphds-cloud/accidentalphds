@@ -30,7 +30,10 @@ export async function getInsights(): Promise<Insight[]> {
   "use cache";
   cacheLife("minutes");
   cacheTag("content");
-  return orFallback(async () => (await db.collection("insights").find({}, { projection: { _id: 0, order: 0 } }).sort({ order: 1 }).toArray()) as unknown as Insight[], INSIGHTS);
+  const rows = await orFallback(async () => (await db.collection("insights").find({}, { projection: { _id: 0, order: 0 } }).sort({ order: 1 }).toArray()) as unknown as Insight[], INSIGHTS);
+  // where in the episode each insight is discussed: the database's value, else the built-in one with the same title
+  const startByTitle = new Map(INSIGHTS.map((i) => [i.title, i.start]));
+  return rows.map((i) => (i.start ? i : { ...i, start: startByTitle.get(i.title) }));
 }
 
 export async function getHosts(): Promise<Host[]> {

@@ -59,16 +59,16 @@ export const EPISODES: Episode[] = [
 ];
 
 export const INSIGHTS: Insight[] = [
-  { topic: "Careers", title: "Almost any field can lead to space science", episode: 2,
+  { topic: "Careers", title: "Almost any field can lead to space science", episode: 2, start: 874,
     text: "Space science is so interdisciplinary that architecture can become space architecture and human physiology can become human spaceflight. Physicists, geologists and engineers are only the usual routes in." },
-  { topic: "Careers", title: "Switch fields with baby steps", episode: 2,
+  { topic: "Careers", title: "Switch fields with baby steps", episode: 2, start: 942,
     text: "Start with a few small projects, then a thesis, then a PhD. Read papers, talk to researchers on LinkedIn or at conferences, and find professors at your own university who already work in the field." },
-  { topic: "Funding", title: "Keep a running list of opportunities", episode: 2,
+  { topic: "Funding", title: "Keep a running list of opportunities", episode: 2, start: 1020,
     text: "Subscribe to newsletters and mailing lists in your field, note which awards your peers have won and apply the next year, and simply apply to everything you are eligible for." },
-  { topic: "PhD Applications", title: "A second master's can strengthen a PhD application", episode: 2,
+  { topic: "PhD Applications", title: "A second master's can strengthen a PhD application", episode: 2, start: 261,
     text: "When PhD positions were scarce during COVID, Ananya used an M.Tech in remote sensing at ISRO's Indian Institute of Remote Sensing to build research experience. She calls it the best career decision of her life." },
-  { topic: "Careers", title: "Space careers go beyond academia", episode: 2,
+  { topic: "Careers", title: "Space careers go beyond academia", episode: 2, start: 683,
     text: "Besides the PhD, postdoc and faculty route, space start-ups now hire scientists, not just engineers, for work like assessing landing sites and even space mining." },
-  { topic: "Research Life", title: "Not every PhD is accidental, but the path can be", episode: 2,
+  { topic: "Research Life", title: "Not every PhD is accidental, but the path can be", episode: 2, start: 162,
     text: "Ananya always knew she wanted to do research. The jump from geology to planetary science was the accident: it happened during her remote sensing master's, and she was hooked." }
 ];
