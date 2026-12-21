@@ -49,7 +49,12 @@ export function subscribe(params, onEvent) {
 
 /* ---------------- settings ---------------- */
 let configPromise = null;
-export const getConfig = () => (configPromise ??= api("/api/config").catch(() => ({ google: false, recordingsCloud: false })));
+// a failed check isn't remembered, so the next call asks again; fields are null when unknown
+export const getConfig = () =>
+  (configPromise ??= api("/api/config").catch(() => {
+    configPromise = null;
+    return { google: null, recordingsCloud: null };
+  }));
 
 /* ---------------- auth state listeners (header, pages) ---------------- */
 const listeners = new Set();

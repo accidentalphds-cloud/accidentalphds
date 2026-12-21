@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { getConfig, signInWithGoogle } from "../admin/backend.js";
 
-/** "Continue with Google" — only shown when Google login is configured on the server */
+/** "Continue with Google": shown straight away, hidden only if the server says Google login is off */
 export default function GoogleButton({ returnTo, label = "Continue with Google" }) {
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabled] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getConfig().then((c) => setEnabled(Boolean(c.google)));
+    getConfig().then((c) => c.google === false && setEnabled(false));
   }, []);
 
   if (!enabled) return null;
