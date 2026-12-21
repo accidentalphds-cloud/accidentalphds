@@ -1,5 +1,6 @@
 import { SITE_CONFIG } from "../data/siteData.js";
 import Logo from "./Logo.jsx";
+import SocialIcon from "./SocialIcon.jsx";
 
 export default function Footer() {
   const links = [
@@ -20,17 +21,20 @@ export default function Footer() {
           <p className="footer-tag">Honest conversations about research and life.</p>
         </div>
         <div className="footer-links">
-          {links.map(([label, url]) =>
-            url.startsWith("http") ? (
-              <a key={label} href={url} target="_blank" rel="noopener noreferrer">
-                {label}
+          {links.map(([label, url]) => {
+            const external = url.startsWith("http");
+            return (
+              <a
+                key={label}
+                href={url}
+                aria-label={label}
+                title={label}
+                {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+              >
+                <SocialIcon name={label} />
               </a>
-            ) : (
-              <a key={label} href={url}>
-                {label}
-              </a>
-            )
-          )}
+            );
+          })}
         </div>
       </div>
       <div className="container footer-bottom">

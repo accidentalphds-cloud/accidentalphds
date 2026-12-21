@@ -414,9 +414,10 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
 .footer-tag { color: var(--muted); margin-top: 0.9rem; font-size: 0.95rem; }
 .footer-links { display: flex; gap: 0.7rem; flex-wrap: wrap; }
 .footer-links a {
-  text-decoration: none; padding: 0.55rem 1.15rem; border-radius: 999px; font-size: 0.88rem; font-weight: 500;
+  width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
   border: 1px solid var(--line-strong); color: var(--muted); transition: .15s;
 }
+.footer-links svg { display: block; }
 .footer-links a:hover { background: var(--grad); border-color: transparent; color: #fff; }
 .footer-bottom {
   margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--line);
