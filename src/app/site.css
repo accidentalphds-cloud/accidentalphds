@@ -92,11 +92,9 @@ main, .site-footer { position: relative; z-index: 1; }
   box-shadow: 0 6px 20px rgba(255, 61, 127, .35);
 }
 .logo-mark em { color: #fff; opacity: .75; font-style: normal; font-size: 0.85rem; margin-left: 1px; }
-.logo-img {
-  width: 44px; height: 44px; border-radius: 12px; object-fit: cover; flex-shrink: 0;
-  box-shadow: 0 0 0 1px rgba(255,255,255,.15), 0 6px 20px rgba(255, 61, 127, .25);
-}
-.site-footer .logo-img { width: 64px; height: 64px; border-radius: 16px; }
+/* the symbol has a transparent background and stands about as tall as the name beside it */
+.logo-img { height: 1.6rem; width: auto; flex-shrink: 0; display: block; }
+.site-footer .logo-img { height: 1.6rem; }
 .logo-text { font-family: var(--font-head); font-size: 1.1rem; font-weight: 500; }
 .logo-text strong { font-weight: 700; }
 .nav { display: flex; align-items: center; gap: 1.8rem; }
@@ -469,7 +467,7 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: 22px; box-shadow: var(--shadow);
 }
 .admin-login h1 { font-size: 1.8rem; }
-.admin-login-logo { width: 64px; height: 64px; border-radius: 16px; }
+.admin-login-logo { height: 64px; width: auto; }
 .admin-login .field input { color-scheme: dark; }
 .admin-back { color: var(--muted); font-size: 0.85rem; text-decoration: none; text-align: center; }
 .admin-back:hover { color: var(--text); }
