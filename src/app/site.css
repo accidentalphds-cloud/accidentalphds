@@ -1378,3 +1378,16 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
 .admin-list ul { grid-template-columns: minmax(0, 1fr); }
 .admin-row { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .admin-row-preview .admin-row-meta, .admin-row-preview .unread-dot { flex-shrink: 0; white-space: nowrap; }
+
+/* ---------- Glass boxes ----------
+   Content boxes are see-through, so the animated background shows behind them, softly blurred.
+   Change --glass to make them more (higher) or less (lower) solid. Dialogs and the call room stay solid. */
+:root { --glass: rgba(255, 255, 255, 0.025); --glass-line: rgba(255, 255, 255, 0.1); }
+.hero-card, .episode-card, .upcoming-item, .insight-card, .host-card,
+.guest-form, .form-success, .auth-box, .acct-card, .admin-login {
+  background: var(--glass); border-color: var(--glass-line);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.date-block, .demo-note { background: rgba(255, 255, 255, 0.04); }
+.upcoming-item.is-next { background: var(--glass); border-color: rgba(255, 90, 60, .6); }
+.upcoming-item.is-next .date-block { background: var(--grad); }
