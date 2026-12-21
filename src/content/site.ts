@@ -3,7 +3,7 @@ export const SITE_CONFIG = {
   title: "The Accidental PhDs",
   tagline:
     "Three people, three countries, and one long Zoom call. Three PhDs talking about research, science, grad school, and everything in between.",
-  logo: "/images/logo.png",
+  logo: "/images/logo-mark.png", // cap-on-microphone symbol (the full logo, /images/logo.png, is kept for social media)
   youtubeChannel: "https://www.youtube.com/channel/UC8jD_TYC5FNegsiN1CFSXUg",
   spotify: "",
   instagram: "https://www.instagram.com/the_accidental_phds",
