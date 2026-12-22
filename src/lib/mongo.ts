@@ -24,6 +24,8 @@ export function ensureIndexes(): Promise<void> {
         { key: { status: 1 } }
       ]),
       db.collection("messages").createIndex({ application_id: 1, created_at: 1 }),
+      // withdrawn recording times used to stay in the chat, crossed out; now they are deleted
+      db.collection("messages").deleteMany({ kind: "proposal", proposal_status: "withdrawn" }),
       db.collection("host_messages").createIndex({ created_at: -1 }),
       db.collection("recordings").createIndex({ application_id: 1, started_at: -1 }),
       db.collection("episodes").createIndex({ number: 1 }, { unique: true }),

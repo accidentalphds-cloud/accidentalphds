@@ -55,9 +55,10 @@ main, .site-footer { position: relative; z-index: 1; }
   text-transform: uppercase; color: var(--muted); margin-bottom: 0.7rem;
 }
 .eyebrow::before {
-  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+  content: ""; flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
   box-shadow: 0 0 0 4px rgba(255, 90, 60, .2);
 }
+.hero .eyebrow { text-transform: none; letter-spacing: 0.03em; font-size: 0.95rem; }
 .hero .eyebrow::before { animation: pulse 1.8s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(255, 90, 60, 0); } }
 
@@ -116,7 +117,7 @@ main, .site-footer { position: relative; z-index: 1; }
   background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent;
   white-space: nowrap; text-transform: none;
 }
-.hero-tagline { font-size: 1.15rem; color: var(--muted); max-width: 33rem; margin-bottom: 2.2rem; }
+.hero-mission { font-size: 1.15rem; color: var(--text); max-width: 33rem; margin-bottom: 2.2rem; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-bottom: 2.8rem; }
 .hero-stats { display: flex; gap: 0; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 16px; width: fit-content; background: rgba(255,255,255,.02); }
 .hero-stats > div { padding: 0.9rem 1.6rem; border-right: 1px solid var(--line); }
@@ -720,7 +721,7 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
   box-shadow: 0 6px 20px rgba(0,0,0,.35); animation: cx-in .2s ease-out;
 }
 .cx-proposal.p-accepted { border-color: rgba(45, 212, 191, .55); }
-.cx-proposal.p-declined, .cx-proposal.p-withdrawn { opacity: .55; }
+.cx-proposal.p-declined { opacity: .55; }
 .cx-proposal-date {
   flex-shrink: 0; width: 58px; height: 62px; border-radius: 12px; overflow: hidden; display: grid; grid-template-rows: 20px 1fr;
   background: #fff; color: #111827; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.35);
@@ -731,12 +732,12 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
 .cx-proposal-body { display: grid; gap: 0.25rem; min-width: 0; flex: 1; }
 .cx-proposal-label { font-size: 0.76rem; color: var(--muted); }
 .cx-proposal-when { font-family: var(--font-head); font-size: 1.02rem; }
-.cx-proposal.p-declined .cx-proposal-when, .cx-proposal.p-withdrawn .cx-proposal-when { text-decoration: line-through; }
+.cx-proposal.p-declined .cx-proposal-when { text-decoration: line-through; }
 .cx-proposal-note { font-size: 0.85rem; color: #d6d4e4; }
 .cx-proposal-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.3rem; }
 .cx-proposal-state { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--gold); }
 .cx-proposal-state.s-accepted { color: var(--teal); }
-.cx-proposal-state.s-declined, .cx-proposal-state.s-withdrawn { color: var(--muted); }
+.cx-proposal-state.s-declined { color: var(--muted); }
 .cx-proposal-actions { display: flex; gap: 0.4rem; }
 .cx-proposal-time { justify-self: end; font-size: 0.68rem; color: var(--muted); }
 

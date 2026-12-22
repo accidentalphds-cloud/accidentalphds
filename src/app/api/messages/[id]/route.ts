@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 /**
  * Reactions: { action: "react", emoji } on a text message (one per side; emoji null removes it)
  * Recording-time proposals:
- *  - host:  { action: "withdraw" }
+ *  - host:  { action: "withdraw" }  → the proposal disappears from the chat
  *  - guest: { action: "respond", accept }  → accepting confirms the date and marks the application "scheduled"
  */
 export const PATCH = route<Ctx>(async (req, ctx) => {
@@ -38,18 +38,15 @@ export const PATCH = route<Ctx>(async (req, ctx) => {
 
   const newStatus = input.action === "withdraw" ? "withdrawn" : input.accept ? "accepted" : "declined";
   // only a still-open proposal can change (two clicks at once can't both win)
-  const updated = await col.messages().findOneAndUpdate(
-    { _id: id, proposal_status: "pending" },
-    { $set: { proposal_status: newStatus } },
-    { returnDocument: "after" }
-  );
+  const open = { _id: id, proposal_status: "pending" as const };
+  const updated = newStatus === "withdrawn"
+    ? await col.messages().findOneAndDelete(open)
+    : await col.messages().findOneAndUpdate(open, { $set: { proposal_status: newStatus } }, { returnDocument: "after" });
   if (!updated) throw new ApiError(409, "This proposal is no longer open.");
 
   if (newStatus === "accepted") {
-    await col.messages().updateMany(
-      { application_id: app._id, kind: "proposal", proposal_status: "pending" },
-      { $set: { proposal_status: "withdrawn" } }
-    );
+    // a date is agreed: the other suggestions disappear
+    await col.messages().deleteMany({ application_id: app._id, kind: "proposal", proposal_status: "pending" });
     await col.applications().updateOne({ _id: app._id }, { $set: { recording_at: msg.proposed_at, status: "scheduled" } });
     await publish(`app:${app._id}`, { type: "scheduled", recording_at: msg.proposed_at });
     await publish("hosts", { type: "scheduled", application_id: app._id });

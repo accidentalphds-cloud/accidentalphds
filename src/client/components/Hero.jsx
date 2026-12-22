@@ -8,11 +8,11 @@ export default function Hero({ latest, releasedCount, next }) {
     <section className="hero">
       <div className="container hero-grid">
         <div className="hero-copy">
-          <p className="eyebrow">A podcast about the unplanned road to a doctorate</p>
+          <p className="eyebrow">{SITE_CONFIG.motto}</p>
           <h1>
             The Accidental <span className="highlight">PhDs</span>
           </h1>
-          <p className="hero-tagline">{SITE_CONFIG.tagline}</p>
+          <p className="hero-mission">{SITE_CONFIG.mission}</p>
           <div className="hero-actions">
             <a href="#latest" className="btn btn-primary">
               ▶ Watch latest episode

@@ -74,11 +74,8 @@ export const PATCH = route<Ctx>(async (req, ctx) => {
   if (patch.status) await publish(`app:${id}`, { type: "status", status: patch.status });
   if (patch.recording_at !== undefined) {
     // the hosts' date replaces any proposal still waiting for an answer
-    const { modifiedCount } = await col.messages().updateMany(
-      { application_id: id, kind: "proposal", proposal_status: "pending" },
-      { $set: { proposal_status: "withdrawn" } }
-    );
-    if (modifiedCount) await publish(`app:${id}`, { type: "proposal", status: "withdrawn" });
+    const { deletedCount } = await col.messages().deleteMany({ application_id: id, kind: "proposal", proposal_status: "pending" });
+    if (deletedCount) await publish(`app:${id}`, { type: "proposal", status: "withdrawn" });
     await publish(`app:${id}`, { type: "scheduled", recording_at: set.recording_at });
     await publish("hosts", { type: "scheduled", application_id: id });
   }

@@ -28,7 +28,7 @@ export default function App() {
       <ScienceBackground />
       <Header />
       <main id="top">
-        <Hero latest={released[0]} releasedCount={released.length} next={upcoming[0]} />
+        <Hero latest={feed[0]} releasedCount={feed.length} next={upcoming[0]} />
         <LatestEpisodes episodes={feed} />
         <UpcomingEpisodes episodes={upcoming} today={today} />
         <Insights episodes={all} today={today} />

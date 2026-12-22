@@ -1,8 +1,9 @@
-/* Fixed site settings (links, tagline). Episodes, insights and hosts live in MongoDB (see scripts/seed.ts). */
+/* Fixed site settings (links, motto). Episodes, insights and hosts live in MongoDB (see scripts/seed.ts). */
 export const SITE_CONFIG = {
   title: "The Accidental PhDs",
-  tagline:
-    "Three people, three countries, and one long Zoom call. Three PhDs talking about research, science, grad school, and everything in between.",
+  motto: "Real researchers. Unfiltered journeys. Beyond the PhD.",
+  mission:
+    "A global platform sharing the real experiences of researchers, from finding a PhD position and navigating research life to building careers beyond academia.",
   logo: "/images/logo-mark.png", // cap-on-microphone symbol (the full logo, /images/logo.png, is kept for social media)
   youtubeChannel: "https://www.youtube.com/channel/UC8jD_TYC5FNegsiN1CFSXUg",
   spotify: "",

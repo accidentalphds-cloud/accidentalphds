@@ -91,7 +91,7 @@ export interface MessageDoc {
   kind: "text" | "proposal";
   body: string | null;
   proposed_at: string | null;
-  proposal_status: "pending" | "accepted" | "declined" | "withdrawn" | null;
+  proposal_status: "pending" | "accepted" | "declined" | null; // withdrawn ones are deleted
   reply_to?: ReplyRef | null;
   reactions?: Reaction[];
   deleted_at?: string | null; // text erased, a "deleted" note stays in the chat

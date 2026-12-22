@@ -82,7 +82,7 @@ function Ticks({ state }) {
 }
 
 /* ---------------- recording-time proposal card ---------------- */
-const PROPOSAL_STATE = { pending: "Waiting for a reply", accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn" };
+const PROPOSAL_STATE = { pending: "Waiting for a reply", accepted: "Accepted", declined: "Declined" };
 
 function ProposalCard({ m, role, onAct }) {
   const d = new Date(m.proposed_at);
@@ -227,6 +227,7 @@ export default function ChatThread({
   onChangedRef.current = onChanged;
   const inputRef = useRef(null);
   const lastCount = useRef(0);
+  const itemCount = useRef(0);
   const firstLoad = useRef(true);
   const unreadFrom = useRef(myLastReadAt ?? null); // where the "unread" divider goes (fixed on open)
   const unreadMarker = useRef(undefined);
@@ -315,6 +316,8 @@ export default function ChatThread({
 
   useLayoutEffect(() => {
     const el = bodyRef.current;
+    const grew = items.length > itemCount.current;
+    itemCount.current = items.length;
     if (!el || messages === null) return;
     if (firstLoad.current) {
       firstLoad.current = false;
@@ -323,6 +326,7 @@ export default function ChatThread({
       else el.scrollTop = el.scrollHeight;
       return;
     }
+    if (!grew) return; // something was removed: stay where they were reading
     const last = all[all.length - 1];
     if (atBottom || (last && isMine(last))) scrollToBottom(true);
     else setNewWhileUp((n) => n + 1);
