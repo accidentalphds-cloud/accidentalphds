@@ -4,7 +4,7 @@ import { cvToText, formFieldsFromCv } from "../cv/parseCv.js";
 import CvUpload from "./CvUpload.jsx";
 import AuthForm from "../account/AuthForm.jsx";
 import useUser from "../chat/useUser.js";
-import { editApplication, getMyProfile, saveApplication, toRecord, updateMyProfile } from "../admin/backend.js";
+import { editApplication, sendCvFile, getMyProfile, saveApplication, toRecord, updateMyProfile } from "../admin/backend.js";
 
 const ROLES = [
   "PhD student", "PhD graduate", "Postdoctoral researcher", "Faculty / Professor",
@@ -99,12 +99,15 @@ export function ApplicationForm({ profile, accountEmail, app = null, onSaved, on
   const [status, setStatus] = useState("idle"); // idle | sending | sent
   const [error, setError] = useState("");
   const [demo, setDemo] = useState(false);
-  const [cv, setCv] = useState(savedCv); // details extracted from an uploaded CV (the file itself is gone)
+  const [cv, setCv] = useState(savedCv); // details read from an uploaded CV
+  const [cvFile, setCvFile] = useState(null); // its original, sent once the application is saved
+  const [fileProblem, setFileProblem] = useState("");
   const [autoFilled, setAutoFilled] = useState([]);
 
   /** Fill empty form fields from the CV; never overwrite what the visitor typed */
-  const applyCv = (parsed) => {
+  const applyCv = (parsed, file) => {
     setCv(parsed);
+    setCvFile(file);
     const form = formRef.current;
     const filled = [];
     for (const [name, value] of Object.entries(formFieldsFromCv(parsed))) {
@@ -124,6 +127,7 @@ export function ApplicationForm({ profile, accountEmail, app = null, onSaved, on
 
   const removeCv = () => {
     setCv(null);
+    setCvFile(null);
     setAutoFilled([]);
   };
 
@@ -173,13 +177,15 @@ export function ApplicationForm({ profile, accountEmail, app = null, onSaved, on
       if (k === "_gotcha") continue;
       data[k] = data[k] ? `${data[k]}, ${v}` : v;
     }
-    if (cv) data.cv = cvToText(cv); // extracted CV details (the file itself was never uploaded)
+    if (cv) data.cv = cvToText(cv); // the details read from it, as text
     data._subject = `Guest application: ${data.name}`;
 
     setStatus("sending");
     if (app) {
       try {
-        onSaved(await editApplication(app.id, data, cv === savedCv ? undefined : cv));
+        const saved = await editApplication(app.id, data, cv === savedCv ? undefined : cv);
+        const sent = cv && cvFile ? await sendCvFile(app.id, cvFile) : {};
+        onSaved(sent.application || saved, sent.problem);
       } catch (ex) {
         setStatus("idle");
         setError(`Sorry, your changes couldn't be saved (${ex.message}). Please try again.`);
@@ -188,7 +194,8 @@ export function ApplicationForm({ profile, accountEmail, app = null, onSaved, on
     }
     try {
       // 1. Save it where the hosts' dashboard can read it (database, or this browser in demo mode)
-      const { where } = await saveApplication(toRecord(data, cv));
+      const { id, where } = await saveApplication(toRecord(data, cv));
+      if (cv && cvFile) setFileProblem((await sendCvFile(id, cvFile)).problem || "");
       setDemo(where === "demo");
       // keep the guest's profile up to date with what they just entered
       updateMyProfile({
@@ -221,6 +228,7 @@ export function ApplicationForm({ profile, accountEmail, app = null, onSaved, on
             <div className="success-icon">✓</div>
             <h3>Thanks, application received!</h3>
             <p>Your profile has been updated. The hosts will reply in your chat, usually within two weeks.</p>
+            {fileProblem && <p className="form-error" role="alert">{fileProblem} You can do that in My profile → Application.</p>}
             <a href="/account" className="btn btn-primary success-cta">Go to my profile &amp; chat →</a>
             {demo && (
               <p className="demo-note">
@@ -358,7 +366,7 @@ export function ApplicationForm({ profile, accountEmail, app = null, onSaved, on
             {!app && <label className={`consent ${cls("consent") ?? ""}`}>
               <input type="checkbox" name="consent" required />
               <span>
-                I agree that my profile and application (including any details read from my CV) are stored securely, that
+                I agree that my profile and application (including my CV) are stored securely, that
                 only the three hosts can read them, and that they may message me here about appearing on the podcast. <b>*</b>
               </span>
             </label>}

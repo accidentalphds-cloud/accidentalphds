@@ -175,6 +175,19 @@ export async function editApplication(id, data, cv) {
   return application;
 }
 
+/** Guest: keep the original of the CV just saved. Never throws: the CV's details are already safe. → { application } or { problem } */
+export async function sendCvFile(id, file) {
+  try {
+    if (file.size > 4 * 1024 * 1024) throw new Error("The original file is larger than 4 MB");
+    return await api(`/api/applications/${id}/cv?name=${encodeURIComponent(file.name)}`, {
+      method: "PUT", raw: file, headers: { "Content-Type": "application/octet-stream" }
+    });
+  } catch (err) {
+    return { problem: `Your CV's details were saved, but the original file wasn't (${err.message}). To add it, upload your CV again.` };
+  }
+}
+export const cvFileUrl = (id) => `/api/applications/${id}/cv`;
+
 /** Parts of an application as people know them, for "Updated: CV, Phone" */
 const PART_NAMES = {
   name: "Name", phone: "Phone", location: "Location", role: "Current role", institution: "Institution", field: "Field of research",

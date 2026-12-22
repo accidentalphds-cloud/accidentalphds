@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, Suspense, lazy } from "react";
 import { SITE_CONFIG } from "../data/siteData.js";
 import CvPreview from "../components/CvPreview.jsx";
+import { isOldCv } from "../cv/version.js";
 import ChatThread, { Avatar } from "../chat/ChatThread.jsx";
 import HostChat, { HOST_CHAT_EVENT, useHostChatUnread } from "../chat/HostChat.jsx";
 import GoogleButton from "../components/GoogleButton.jsx";
@@ -15,7 +16,7 @@ import RecordingWhen from "../chat/RecordingWhen.jsx";
 import CalendarMenu from "../chat/CalendarMenu.jsx";
 import { CloudRecordings, SavedRecordings } from "../call/SavedRecordings.jsx";
 import {
-  backendConfigured, currentHost, deleteApplication, editedParts, hasNewEdit, listApplications, saveNotes, sendMessage, signIn, signOut, subscribe, updateApplication
+  backendConfigured, currentHost, deleteApplication, editedParts, hasNewEdit, cvFileUrl, listApplications, saveNotes, sendMessage, signIn, signOut, subscribe, updateApplication
 } from "./backend.js";
 
 /* Hosts work with three groups. Older applications may still hold a finer status (reviewed, shortlisted, scheduled) */
@@ -375,6 +376,11 @@ Recording room: ${window.location.origin}/call/${app.id}`}
         <div className="admin-block">
           <div className="admin-block-head">
             <h3>CV</h3>
+            {app.cv_file && (
+              <a className="btn btn-primary btn-xs" href={cvFileUrl(app.id)} target="_blank" rel="noopener" title={app.cv_file.name}>
+                {app.cv_file.type === "application/pdf" ? "Open original CV" : "Download original CV"}
+              </a>
+            )}
             {app.cv_text && app.cv_json && (
               <button className="btn btn-ghost btn-xs" onClick={() => setShowRawCv((s) => !s)}>
                 {showRawCv ? "Show formatted" : "Show as plain text"}
@@ -382,6 +388,12 @@ Recording room: ${window.location.origin}/call/${app.id}`}
             )}
           </div>
           {!app.cv_json && !app.cv_text && <p className="admin-muted">No CV yet. You can ask {app.name.split(" ")[0]} for it in the chat: they can add it in their Application tab.</p>}
+          {app.cv_json && !app.cv_file && !isOldCv(app.cv_json) && (
+            <p className="admin-muted">The original file isn&apos;t stored. {app.name.split(" ")[0]} can add it by uploading the CV again in their Application tab.</p>
+          )}
+          {isOldCv(app.cv_json) && (
+            <p className="admin-edited">⚠️ This CV was uploaded before we improved the CV reader, so parts may look wrong. {app.name.split(" ")[0]} can fix it: My profile → Application → Upload my CV again.</p>
+          )}
           {app.cv_json && !showRawCv && <CvPreview cv={app.cv_json} />}
           {app.cv_text && (showRawCv || !app.cv_json) && <pre className="admin-cv-text">{app.cv_text}</pre>}
         </div>

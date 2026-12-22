@@ -25,7 +25,7 @@ The podcast's website with its own backend. It has these parts:
 | File uploads | Episode recordings go to Cloudflare R2 in 5 MB pieces as they are recorded |
 | Local services | Docker Compose: MongoDB 8, Redis 8, and RustFS (an S3-compatible stand-in for R2) |
 
-**CVs are never stored.** A CV is read in the browser, its details are filled into the form, and the file is thrown away. Only the text the guest submits is saved.
+**CVs are private.** A CV is read in the browser and its details are filled into the form. When the guest submits, those details are saved with the application and the original file (up to 4 MB) goes into the `cv_files` collection. Only that guest and the hosts can open it.
 
 ## Run it locally
 

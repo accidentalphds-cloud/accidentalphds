@@ -1,4 +1,5 @@
 import "server-only";
+import type { Binary } from "mongodb";
 import { db } from "./mongo";
 import { forbidden, notFound } from "./api";
 import type { SessionUser } from "./auth";
@@ -12,6 +13,7 @@ import type { SessionUser } from "./auth";
     host_messages   _id = uuid             (hosts only; never sent to guests)
     question_docs   _id = application id
     recordings      _id = uuid, application_id
+    cv_files        _id = application id   (the original CV; opened through /api/applications/[id]/cv)
     episodes, insights, hosts   site content (seeded)
 */
 
@@ -51,6 +53,7 @@ export interface ApplicationDoc {
   experience: string | null;
   cv_text: string | null;
   cv_json: Record<string, unknown> | null;
+  cv_file?: { name: string; type: string; size: number } | null; // the original is in cv_files
   status: "new" | "reviewed" | "shortlisted" | "invited" | "scheduled" | "declined";
   recording_at: string | null;
   read_at: string | null;
@@ -146,6 +149,15 @@ export interface RecordingDoc {
   recorded_by: { id: string; name: string };
 }
 
+export interface CvFileDoc {
+  _id: string;
+  name: string;
+  type: string;
+  size: number;
+  data: Binary;
+  created_at: string;
+}
+
 export const col = {
   profiles: () => db.collection<ProfileDoc>("profiles"),
   applications: () => db.collection<ApplicationDoc>("applications"),
@@ -154,6 +166,7 @@ export const col = {
   hostMessages: () => db.collection<HostMessageDoc>("host_messages"),
   questions: () => db.collection<QuestionDoc>("question_docs"),
   recordings: () => db.collection<RecordingDoc>("recordings"),
+  cvFiles: () => db.collection<CvFileDoc>("cv_files"),
   hosts: () => db.collection<{ _id: string; email: string; name: string; display_name: string; role: string; location: string; bio: string; photo: string; order: number }>("hosts")
 };
 

@@ -12,6 +12,8 @@
   All heuristics; visitors can still edit the form fields that get filled from it.
 */
 
+import { CV_VERSION } from "./version.js";
+
 const SECTION_MAP = [
   ["summary", "text", /^(summary|((research|personal|academic|professional|career|executive) )?(profile|summary)|about( me)?|personal statement|objective|career objective|overview|bio(graphy)?)$/],
   ["interests", "chips", /^(research interests?|areas? of interest|interests|research focus|research areas?)$/],
@@ -467,7 +469,7 @@ export function parseCv(lines, extraLinks = [], meta = []) {
     else sections.push({ ...base, ...buildTimeline(body, ctx) });
   });
 
-  return { name, headline, contact: { emails, phones, location, links }, sections };
+  return { v: CV_VERSION, name, headline, contact: { emails, phones, location, links }, sections };
 }
 
 /* ---------- helpers for the form ---------- */

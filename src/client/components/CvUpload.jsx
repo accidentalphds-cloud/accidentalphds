@@ -5,9 +5,8 @@ import CvPreview from "./CvPreview.jsx";
 
 /*
   CV upload for the guest form.
-  The file is read in the visitor's browser and never uploaded.
-  As soon as the text is extracted, the file input is cleared and the file's bytes are dropped,
-  so only the extracted CV details remain (and are sent with the application).
+  The file is read in the visitor's browser. onParsed(details, file): the form keeps the file and
+  sends it to the hosts only when the guest submits.
   editing: the application was already sent; saved: the CV shown is the one already in it.
 */
 export default function CvUpload({ cv, onParsed, onRemove, editing = false, saved = false }) {
@@ -26,14 +25,14 @@ export default function CvUpload({ cv, onParsed, onRemove, editing = false, save
     try {
       const { lines, links, meta } = await readCvFile(file);
       const parsed = parseCv(lines, links, meta);
-      onParsed(parsed);
+      onParsed(parsed, file);
       setStatus("idle");
       setOpen(true);
     } catch (err) {
       setStatus("error");
       setError(err.message || "Sorry, we couldn't read that file.");
     } finally {
-      // Delete the file: clear the input so the browser lets go of it.
+      // so choosing the same file again works
       if (inputRef.current) inputRef.current.value = "";
     }
   };
@@ -53,7 +52,7 @@ export default function CvUpload({ cv, onParsed, onRemove, editing = false, save
           onDragLeave={() => setDragOver(false)}
           onDrop={onDrop}
         >
-          {/* no name attribute: the file itself is never part of the submitted form */}
+          {/* no name attribute: the file is sent on its own, after the form */}
           <input
             ref={inputRef}
             type="file"
@@ -79,9 +78,9 @@ export default function CvUpload({ cv, onParsed, onRemove, editing = false, save
               <span>
                 {saved ? "To send a newer one, remove this first and then upload the new file." : (
                   <>
-                    The file was read on your device and has been deleted; it was never uploaded. {editing
-                      ? "Anything still empty in the form below was filled in from it, so please check it. The hosts get the CV details when you save your changes."
-                      : "We've filled in the form below from it, so please check it. The CV details below are sent to the hosts only when you submit your application."}
+                    {editing
+                      ? "Anything still empty in the form below was filled in from it, so please check it. The hosts get your CV when you save your changes."
+                      : "We've filled in the form below from it, so please check it. Your CV is sent to the hosts only when you submit your application."}
                   </>
                 )}
               </span>

@@ -28,7 +28,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Your account:</strong> name, email address and an encrypted password. If you continue with Google, we get your name, email address and profile picture from Google, never your Google password.</li>
         <li><strong>Your profile and application:</strong> what you fill in, such as your phone number, location, role, institution, research field, links, availability, topic and story.</li>
-        <li><strong>Your CV:</strong> if you add one, its text is read in your browser and saved with your application. The file itself is not uploaded.</li>
+        <li><strong>Your CV:</strong> if you add one, we save the original file and the text read from it with your application. Replacing or removing your CV deletes the old file, and deleting your application deletes it too.</li>
         <li><strong>Your conversation with us:</strong> chat messages, proposed recording dates and the episode questions. The hosts may also keep private notes about your application.</li>
       </ul>
       <p>We use this only to choose guests, prepare episodes and stay in touch with you. Only you and the hosts can see it.</p>

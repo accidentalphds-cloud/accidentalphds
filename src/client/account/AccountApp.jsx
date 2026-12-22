@@ -15,6 +15,7 @@ import { fmtWhen } from "../chat/time.js";
 import RecordingWhen from "../chat/RecordingWhen.jsx";
 import CalendarMenu from "../chat/CalendarMenu.jsx";
 import AuthForm from "./AuthForm.jsx";
+import CvBox from "./CvBox.jsx";
 
 const ROLES = [
   "PhD student", "PhD graduate", "Postdoctoral researcher", "Faculty / Professor",
@@ -137,8 +138,7 @@ Join the recording room from your profile: ${window.location.origin}/call/${app.
 
 const fmtDay = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
-function ApplicationDetails({ app, saved, onEdit }) {
-  const hasCv = Boolean(app.cv_json || app.cv_text);
+function ApplicationDetails({ app, saved, problem, onEdit, onCvSaved }) {
   const rows = [
     ["Topic", app.topic],
     ["Your story", app.story],
@@ -167,10 +167,8 @@ function ApplicationDetails({ app, saved, onEdit }) {
       {app.recording_at && (
         <p className="acct-note">📌 Recording confirmed: <strong>{fmtWhen(app.recording_at)}</strong>. Open the Chat tab to join the recording room.</p>
       )}
-      <div className={`acct-cv ${hasCv ? "" : "missing"}`}>
-        <span>{hasCv ? "✓ Your CV is included." : "📄 You haven't added your CV yet. It helps the hosts prepare."}</span>
-        {!hasCv && <button className="btn btn-primary btn-xs" onClick={onEdit}>Add my CV</button>}
-      </div>
+      {problem && <p className="form-error" role="alert">{problem}</p>}
+      <CvBox app={app} onSaved={onCvSaved} />
       <dl className="acct-rows">
         {rows.map(([k, v]) => (
           <div key={k}>
@@ -233,6 +231,7 @@ export default function AccountApp() {
   const [view, setView] = useState(null); // null = pick a sensible default below
   const [editing, setEditing] = useState(null); // id of the application being changed
   const [savedId, setSavedId] = useState(null); // just changed: say so
+  const [fileProblem, setFileProblem] = useState(""); // saved, but not the original CV
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -269,9 +268,13 @@ export default function AccountApp() {
   const tabs = app ? TABS : TABS.slice(0, 1);
   const go = (v) => { setView(v); setSavedId(null); window.scrollTo({ top: 0 }); };
   const editApp = apps?.find((a) => a.id === editing);
-  const endEdit = (saved) => {
+  const keep = (saved, problem = "") => {
+    setFileProblem(problem);
     if (saved) setApps((list) => list.map((a) => (a.id === saved.id ? { ...a, ...saved } : a)));
     setSavedId(saved?.id ?? null);
+  };
+  const endEdit = (saved, problem) => {
+    keep(saved, problem);
     setEditing(null);
     window.scrollTo({ top: 0 });
   };
@@ -358,7 +361,7 @@ export default function AccountApp() {
             </section>
           )}
           {app && current === "application" && editing !== app.id && (
-            <ApplicationDetails app={app} saved={savedId === app.id} onEdit={() => { setEditing(app.id); setSavedId(null); window.scrollTo({ top: 0 }); }} />
+            <ApplicationDetails key={app.id} app={app} saved={savedId === app.id} problem={savedId === app.id ? fileProblem : ""} onCvSaved={keep} onEdit={() => { setEditing(app.id); setSavedId(null); window.scrollTo({ top: 0 }); }} />
           )}
           {/* stays in the page while they look at the chat again, so nothing they typed is lost */}
           {editApp && (

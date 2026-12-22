@@ -36,6 +36,7 @@ export const PUT = route<Ctx>(async (req, ctx) => {
   if (cv !== undefined && (cv || app.cv_text || app.cv_json)) {
     set.cv_text = cv?.text || null;
     set.cv_json = cv?.json ?? null;
+    set.cv_file = null; // the old original no longer matches; the new one is sent right after this
     changed.push("cv");
   }
   if (!changed.length) return Response.json({ application: forViewer(app, user) });
@@ -45,6 +46,7 @@ export const PUT = route<Ctx>(async (req, ctx) => {
   set.edited_fields = [...new Set([...unseen, ...changed])];
   const saved = await col.applications().findOneAndUpdate({ _id: id, user_id: user.id }, { $set: set }, { returnDocument: "after" });
   if (!saved) throw notFound("Application not found");
+  if (changed.includes("cv")) await col.cvFiles().deleteOne({ _id: id });
 
   const profile = Object.fromEntries(changed.filter((k) => IN_PROFILE[k]).map((k) => [IN_PROFILE[k], set[k]]));
   if (Object.keys(profile).length) await col.profiles().updateOne({ _id: user.id }, { $set: { ...profile, updated_at: nowIso() } });
@@ -97,6 +99,7 @@ export const DELETE = route<Ctx>(async (req, ctx) => {
   }
   await Promise.all([
     col.applications().deleteOne({ _id: id }),
+    col.cvFiles().deleteOne({ _id: id }),
     col.messages().deleteMany({ application_id: id }),
     col.hostMessages().updateMany({ "forwarded.application_id": id }, { $set: { "forwarded.body": null } }),
     col.questions().deleteOne({ _id: id }),

@@ -51,7 +51,7 @@ export const profileUpdateSchema = z
   })
   .strict();
 
-/* ---------- CV details (read in the browser; the file itself is never uploaded) ---------- */
+/* ---------- CV details (read in the browser; the original file is saved separately) ---------- */
 const cvJson = z
   .looseObject({
     name: z.string().max(300).optional(),
