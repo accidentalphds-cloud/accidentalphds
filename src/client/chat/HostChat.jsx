@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { HOSTS } from "../data/siteData.js";
-import { deleteHostMessage, listHostMessages, sendHostMessage } from "../admin/backend.js";
+import { deleteHostMessage, listHostMessages, reactToHostMessage, sendHostMessage } from "../admin/backend.js";
 import ChatThread, { HostsAvatar } from "./ChatThread.jsx";
 
 /* Private chat between the hosts. Guests can't open it: the server refuses anyone who isn't a host. */
@@ -50,6 +50,8 @@ export default function HostChat() {
     list: listHostMessages,
     send: (body, replyTo) => sendHostMessage(name, body, replyTo),
     remove: deleteHostMessage,
+    react: (id, emoji) => reactToHostMessage(id, name, emoji),
+    isMyReaction: (r) => same(r.by, name),
     seen: (msgs) => msgs.length && write(SEEN_KEY, msgs[msgs.length - 1].created_at),
     subscribe: onHostChat
   }), [name]);

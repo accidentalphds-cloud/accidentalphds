@@ -65,6 +65,12 @@ export interface ReplyRef {
   body: string | null;
 }
 
+/** One per person: "host" or "guest" in guest chats, the typed name in the hosts chat */
+export interface Reaction {
+  by: string;
+  emoji: string;
+}
+
 /** Quote for a reply; null when the original is missing or deleted */
 export const quoteOf = (m: { _id: string; author_name: string; body: string | null; deleted_at?: string | null } | null): ReplyRef | null =>
   m && !m.deleted_at ? { id: m._id, author_name: m.author_name, body: (m.body || "").slice(0, 200) } : null;
@@ -81,6 +87,7 @@ export interface MessageDoc {
   proposed_at: string | null;
   proposal_status: "pending" | "accepted" | "declined" | "withdrawn" | null;
   reply_to?: ReplyRef | null;
+  reactions?: Reaction[];
   deleted_at?: string | null; // text erased, a "deleted" note stays in the chat
 }
 
@@ -91,6 +98,7 @@ export interface HostMessageDoc {
   author_name: string; // typed by the host
   body: string;
   reply_to?: ReplyRef | null;
+  reactions?: Reaction[];
   deleted_at?: string | null;
 }
 

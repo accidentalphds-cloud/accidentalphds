@@ -8,8 +8,8 @@ import { hostMessageSchema } from "@/lib/validation";
   The hosts' own chat. Kept in its own collection, never mixed with guest conversations.
   Hosts may share one login, so each message carries the name its writer typed.
 */
-const outMsg = ({ _id, author_name, body, created_at, reply_to, deleted_at }: HostMessageDoc) => ({
-  id: _id, author_name, body, created_at, reply_to: reply_to ?? null, deleted_at: deleted_at ?? null, sender: "host" as const, kind: "text" as const
+const outMsg = ({ _id, author_name, body, created_at, reply_to, reactions, deleted_at }: HostMessageDoc) => ({
+  id: _id, author_name, body, created_at, reply_to: reply_to ?? null, reactions: reactions ?? [], deleted_at: deleted_at ?? null, sender: "host" as const, kind: "text" as const
 });
 
 export const GET = route(async (req) => {

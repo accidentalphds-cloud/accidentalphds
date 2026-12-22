@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // names this build, so an app left open can tell when a newer one is live (VERCEL_URL is unique per deployment)
+  env: { NEXT_PUBLIC_BUILD: process.env.VERCEL_URL || "local" },
   cacheComponents: true,
   partialPrefetching: true,
   // one address for everyone: www and the old vercel.app address forward to accidentalphds.com

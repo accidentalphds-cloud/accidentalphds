@@ -223,6 +223,11 @@ export async function sendMessage(appId, body, replyTo) {
   await api(`/api/applications/${appId}/messages`, { method: "POST", body: { body: text, reply_to: replyTo || null } });
 }
 
+/** emoji null takes your reaction away */
+export async function reactToMessage(messageId, emoji) {
+  await api(`/api/messages/${messageId}`, { method: "PATCH", body: { action: "react", emoji } });
+}
+
 export async function deleteMessage(messageId) {
   await api(`/api/messages/${messageId}`, { method: "DELETE" });
 }
@@ -235,6 +240,10 @@ export async function listHostMessages() {
 
 export async function sendHostMessage(authorName, body, replyTo) {
   await api("/api/host-chat", { method: "POST", body: { author_name: authorName, body: body.trim(), reply_to: replyTo || null } });
+}
+
+export async function reactToHostMessage(messageId, authorName, emoji) {
+  await api(`/api/host-chat/${messageId}`, { method: "PATCH", body: { author_name: authorName, emoji } });
 }
 
 export async function deleteHostMessage(messageId) {

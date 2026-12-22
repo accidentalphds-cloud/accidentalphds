@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HOSTS } from "../data/siteData.js";
-import useConfirm from "../components/useConfirm.jsx";
+import { DeleteDialog, MessageMenu } from "./MessageMenu.jsx";
 import {
-  deleteMessage, listMessages, markRead, proposeDate, respondToProposal, sendMessage, subscribe, withdrawProposal
+  deleteMessage, listMessages, markRead, proposeDate, reactToMessage, respondToProposal, sendMessage, subscribe, withdrawProposal
 } from "../admin/backend.js";
 import { fmtWhen, myTimeZone } from "./time.js";
 
 /*
   Messenger-style conversation used by guests (role="guest") and hosts (role="host").
-  `room` swaps in another conversation (the hosts' private chat): { isMine, me, list, send, remove, seen, subscribe }.
+  `room` swaps in another conversation (the hosts' private chat): { isMine, me, list, send, remove, react, isMyReaction, seen, subscribe }.
   Messages are checked every few seconds; your own messages appear instantly while sending.
 */
 
@@ -158,6 +158,15 @@ function ProposePopover({ onPropose, onClose }) {
   );
 }
 
+/* messages "deleted for me": remembered in this browser only */
+const hiddenKey = (appId) => `aphds-hidden-${appId}`;
+const readHidden = (appId) => {
+  try { return JSON.parse(localStorage.getItem(hiddenKey(appId))) || []; } catch { return []; }
+};
+
+const LONG_PRESS_MS = 450;
+const SWIPE_PX = 55;
+
 /* ================================================================ */
 export default function ChatThread({
   appId, role, title, subtitle, avatar, actions, banner, otherLastReadAt, myLastReadAt, onChanged, emptyHint, room
@@ -171,24 +180,23 @@ export default function ChatThread({
   const [error, setError] = useState("");
   const [panel, setPanel] = useState(null); // "emoji" | "propose" | null
   const [replyTo, setReplyTo] = useState(null); // the message being answered
-  const [selected, setSelected] = useState(null); // tapped message, shows its reply/delete buttons
-  const [confirmDialog, ask] = useConfirm();
+  const [menu, setMenu] = useState(null); // { m, anchor } while a message's menu is open
+  const [deleting, setDeleting] = useState(null); // the message in the "Delete message?" box
+  const [hidden, setHidden] = useState(() => readHidden(appId));
+  const touch = useRef(null); // finger on a message: hold = menu, swipe right = reply
   const [newWhileUp, setNewWhileUp] = useState(0);
   const [atBottom, setAtBottom] = useState(true);
 
   const bodyRef = useRef(null);
 
-  // emoji / date panels and message buttons close when tapping anywhere else, or with Escape
+  // emoji / date panels close when tapping anywhere else, or with Escape
   useEffect(() => {
-    if (!panel && !selected) return;
+    if (!panel) return;
     const onDown = (e) => {
-      if (panel && !e.target.closest?.(".cx-popover, [data-panel-toggle]")) setPanel(null);
-      if (selected && !e.target.closest?.(`[data-msg="${selected}"]`)) setSelected(null);
+      if (!e.target.closest?.(".cx-popover, [data-panel-toggle]")) setPanel(null);
     };
     const onKey = (e) => {
-      if (e.key !== "Escape") return;
-      setPanel(null);
-      setSelected(null);
+      if (e.key === "Escape") setPanel(null);
     };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
@@ -196,7 +204,7 @@ export default function ChatThread({
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [panel, selected]);
+  }, [panel]);
 
   // page and messages scroll as one: once the messages reach the top or bottom, the wheel moves the page
   useEffect(() => {
@@ -246,12 +254,13 @@ export default function ChatThread({
     firstLoad.current = true;
     unreadMarker.current = undefined;
     setMessages(null);
+    setHidden(readHidden(appId));
     setPending([]);
     load();
     const t = setInterval(() => document.visibilityState === "visible" && load(), POLL_MS); // backup
     // live updates: new messages / proposals right away; read receipts and accepted dates refresh the page around the chat
     const stop = roomRef.current ? roomRef.current.subscribe(load) : subscribe({ app: appId }, (ev) => {
-      if (ev.type === "message" || ev.type === "message-deleted" || ev.type === "proposal" || ev.type === "resync") load();
+      if (ev.type === "message" || ev.type === "message-updated" || ev.type === "proposal" || ev.type === "resync") load();
       if (ev.type === "read" || ev.type === "scheduled" || ev.type === "status" || ev.type === "resync") onChangedRef.current?.("changed");
     });
     const onVisible = () => document.visibilityState === "visible" && load();
@@ -260,7 +269,7 @@ export default function ChatThread({
   }, [load]);
 
   /* ----- build the list: day separators, unread divider, grouping ----- */
-  const all = useMemo(() => [...(messages || []), ...pending], [messages, pending]);
+  const all = useMemo(() => [...(messages || []).filter((m) => !hidden.includes(m.id)), ...pending], [messages, pending, hidden]);
 
   if (messages && unreadMarker.current === undefined) {
     const since = unreadFrom.current;
@@ -379,16 +388,85 @@ export default function ChatThread({
   const authorOf = (m) => m.author_name || (m.sender === "host" ? "Host" : "Guest");
   const startReply = (m) => {
     setReplyTo({ id: m.id, author_name: authorOf(m), body: m.body || "" });
-    setSelected(null);
     inputRef.current?.focus();
   };
-  const remove = async (m) => {
-    setSelected(null);
-    const ok = await ask("It will be removed for everyone in this chat. This can't be undone.", { title: "Delete this message?", confirmLabel: "Delete", danger: true });
-    if (!ok) return;
+  const remove = (m) => {
     setReplyTo((r) => (r?.id === m.id ? null : r));
     act(() => (room ? room.remove(m.id) : deleteMessage(m.id)));
   };
+  const removeForMe = (m) => {
+    const ids = [...hidden, m.id].slice(-500);
+    setHidden(ids);
+    setReplyTo((r) => (r?.id === m.id ? null : r));
+    try { localStorage.setItem(hiddenKey(appId), JSON.stringify(ids)); } catch { /* private mode */ }
+  };
+  const isMyReaction = (r) => (room ? room.isMyReaction(r) : r.by === role);
+  const react = (m, emoji) => act(() => (room ? room.react(m.id, emoji) : reactToMessage(m.id, emoji)));
+  const copy = (m) => navigator.clipboard.writeText(m.body || "").catch(() => setError("Couldn't copy the message."));
+
+  /* ----- message menu: hold or swipe on phones, arrow / right-click / double-click on computers ----- */
+  const openMenu = (m, bubble) => {
+    const { left, right, top, bottom } = bubble.getBoundingClientRect();
+    setPanel(null);
+    setMenu({ m, anchor: { left, right, top, bottom } });
+  };
+  const endTouch = (row) => {
+    clearTimeout(touch.current?.timer);
+    row.style.transform = "";
+    row.classList.remove("swiping", "swiped");
+  };
+  const gestures = (m) => ({
+    onTouchStart: (e) => {
+      if (e.touches.length !== 1) { if (touch.current) endTouch(e.currentTarget); touch.current = null; return; }
+      const bubble = e.currentTarget.querySelector(".cx-bubble");
+      const t = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, swipe: false, held: false };
+      if (bubble.contains(e.target)) {
+        t.timer = setTimeout(() => {
+          t.held = true;
+          navigator.vibrate?.(12);
+          openMenu(m, bubble);
+        }, LONG_PRESS_MS);
+      }
+      touch.current = t;
+    },
+    onTouchMove: (e) => {
+      const t = touch.current;
+      if (!t || t.held) return;
+      const dx = e.touches[0].clientX - t.x;
+      const dy = e.touches[0].clientY - t.y;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) clearTimeout(t.timer);
+      if (!t.swipe) {
+        if (Math.abs(dy) > 12) { touch.current = null; return; } // scrolling
+        if (dx < 12 || dx < Math.abs(dy) * 1.5) return;
+        t.swipe = true;
+      }
+      t.dx = Math.max(0, Math.min(dx, 80));
+      e.currentTarget.style.transform = `translateX(${t.dx}px)`;
+      e.currentTarget.classList.add("swiping");
+      e.currentTarget.classList.toggle("swiped", t.dx >= SWIPE_PX);
+    },
+    onTouchEnd: (e) => {
+      const t = touch.current;
+      endTouch(e.currentTarget);
+      touch.current = null;
+      if (t?.held) e.preventDefault(); // lifting the finger mustn't also tap the menu
+      else if (t?.swipe && t.dx >= SWIPE_PX) startReply(m);
+    },
+    onTouchCancel: (e) => { endTouch(e.currentTarget); touch.current = null; },
+    onDoubleClick: (e) => {
+      if (e.target.closest("a, button")) return;
+      window.getSelection()?.removeAllRanges();
+      startReply(m);
+    },
+    onContextMenu: (e) => {
+      const bubble = e.target.closest(".cx-bubble");
+      if (!bubble || (!touch.current && (e.target.closest("a") || String(window.getSelection())))) return; // keep the browser's own menu for links and selected text
+      e.preventDefault();
+      if (!touch.current?.held) openMenu(m, bubble);
+      if (touch.current) { clearTimeout(touch.current.timer); touch.current.held = true; }
+    }
+  });
+
   const showOriginal = (id) => {
     const el = bodyRef.current?.querySelector(`[data-msg="${id}"]`);
     if (!el) return;
@@ -416,7 +494,26 @@ export default function ChatThread({
   /* ----- render ----- */
   return (
     <>
-    {confirmDialog}
+    {menu && (
+      <MessageMenu
+        anchor={menu.anchor}
+        mine={isMine(menu.m)}
+        reaction={menu.m.reactions?.find(isMyReaction)?.emoji}
+        onReact={(e) => react(menu.m, e)}
+        onReply={() => startReply(menu.m)}
+        onCopy={() => copy(menu.m)}
+        onDelete={() => setDeleting(menu.m)}
+        onClose={() => setMenu(null)}
+      />
+    )}
+    {deleting && (
+      <DeleteDialog
+        mine={isMine(deleting)}
+        onEveryone={() => remove(deleting)}
+        onMe={() => removeForMe(deleting)}
+        onClose={() => setDeleting(null)}
+      />
+    )}
     <div className="cx">
       <header className="cx-head">
         {avatar}
@@ -451,7 +548,7 @@ export default function ChatThread({
           const showAuthor = it.groupStart && (!mine || role === "host");
           const usable = !m.pending && !m.failed && !m.deleted_at;
           return (
-            <div key={it.key} data-msg={m.id} className={`cx-row ${mine ? "out" : "in"} ${it.groupStart ? "first" : ""} ${selected === m.id ? "selected" : ""}`}>
+            <div key={it.key} data-msg={m.id} className={`cx-row ${mine ? "out" : "in"} ${it.groupStart ? "first" : ""} ${m.reactions?.length ? "reacted" : ""} ${menu?.m.id === m.id ? "menu-open" : ""}`} {...(usable ? gestures(m) : {})}>
               {!mine && (
                 <div className="cx-row-avatar">
                   {it.groupStart && <Avatar name={m.author_name || "Guest"} photo={host?.photo} size={30} />}
@@ -459,7 +556,6 @@ export default function ChatThread({
               )}
               <div
                 className={`cx-bubble ${m.failed ? "failed" : ""} ${m.deleted_at ? "deleted" : ""}`}
-                onClick={(e) => usable && !e.target.closest("a, button") && !String(window.getSelection()) && setSelected((s) => (s === m.id ? null : m.id))}
               >
                 {showAuthor && (
                   <span className="cx-author">
@@ -474,28 +570,27 @@ export default function ChatThread({
                   </button>
                 )}
                 {m.deleted_at
-                  ? <span className="cx-text cx-deleted">🚫 This message was deleted</span>
+                  ? <span className="cx-text cx-deleted">🚫 {mine ? "You deleted this message" : "This message was deleted"}</span>
                   : <span className="cx-text"><Linkified text={m.body || ""} /></span>}
                 <span className="cx-meta">
                   {timeOnly(m.created_at)}
                   {mine && !m.deleted_at && <Ticks state={tickState(m)} />}
                 </span>
+                {usable && (
+                  <button type="button" className="cx-arrow" aria-label="Message options" aria-haspopup="menu" onClick={(e) => openMenu(m, e.currentTarget.parentElement)}>
+                    <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
+                  </button>
+                )}
+                {m.reactions?.length > 0 && (
+                  <button type="button" className="cx-reactions" aria-label="Reactions" onClick={(e) => openMenu(m, e.currentTarget.parentElement)}>
+                    {[...new Set(m.reactions.map((r) => r.emoji))].join("")}
+                    {m.reactions.length > 1 && <span>{m.reactions.length}</span>}
+                  </button>
+                )}
                 {m.failed && (
                   <button className="cx-retry" onClick={() => retry(m)}>Not sent. Tap to retry</button>
                 )}
               </div>
-              {usable && (
-                <span className="cx-acts">
-                  <button type="button" onClick={() => startReply(m)} aria-label="Reply" title="Reply">
-                    <svg viewBox="0 0 24 24"><path d="M10 7L4 12.5 10 18v-3.6c5 0 8 1.4 10 4.6-.5-5.500-4-8.600-10-8.900V7z" /></svg>
-                  </button>
-                  {mine && (
-                    <button type="button" className="del" onClick={() => remove(m)} aria-label="Delete" title="Delete">
-                      <svg viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10 10.500v5.500M14 10.500v5.500" /></svg>
-                    </button>
-                  )}
-                </span>
-              )}
             </div>
           );
         })}

@@ -1,11 +1,12 @@
-import { ApiError, notFound, readJson, requireUser, route } from "@/lib/api";
+import { ApiError, notFound, rateLimit, readJson, requireUser, route } from "@/lib/api";
 import { col, getApplicationFor, nowIso } from "@/lib/data";
 import { publish } from "@/lib/realtime";
-import { proposalActionSchema } from "@/lib/validation";
+import { messageActionSchema } from "@/lib/validation";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
+ * Reactions: { action: "react", emoji } on a text message (one per side; emoji null removes it)
  * Recording-time proposals:
  *  - host:  { action: "withdraw" }
  *  - guest: { action: "respond", accept }  → accepting confirms the date and marks the application "scheduled"
@@ -13,8 +14,19 @@ type Ctx = { params: Promise<{ id: string }> };
 export const PATCH = route<Ctx>(async (req, ctx) => {
   const user = await requireUser(req);
   const { id } = await ctx.params;
-  const input = await readJson(req, proposalActionSchema);
+  const input = await readJson(req, messageActionSchema);
   const msg = await col.messages().findOne({ _id: id });
+
+  if (input.action === "react") {
+    if (!msg || msg.kind !== "text" || msg.deleted_at) throw notFound("Message not found");
+    const chat = await getApplicationFor(user, msg.application_id);
+    await rateLimit(`react:${user.id}`, 60, 60);
+    await col.messages().updateOne({ _id: id }, { $pull: { reactions: { by: user.role } } });
+    if (input.emoji) await col.messages().updateOne({ _id: id, deleted_at: null }, { $push: { reactions: { by: user.role, emoji: input.emoji } } });
+    await publish(`app:${chat._id}`, { type: "message-updated", id });
+    return Response.json({ ok: true });
+  }
+
   if (!msg || msg.kind !== "proposal") throw notFound("Proposal not found");
   const app = await getApplicationFor(user, msg.application_id);
 
@@ -57,9 +69,9 @@ export const DELETE = route<Ctx>(async (req, ctx) => {
   if (!msg || msg.kind !== "text") throw notFound("Message not found");
   const app = await getApplicationFor(user, msg.application_id);
   if (msg.sender !== user.role) throw new ApiError(403, "You can only delete your own messages");
-  await col.messages().updateOne({ _id: id }, { $set: { body: null, deleted_at: nowIso(), reply_to: null } });
+  await col.messages().updateOne({ _id: id }, { $set: { body: null, deleted_at: nowIso(), reply_to: null, reactions: [] } });
   await col.messages().updateMany({ application_id: app._id, "reply_to.id": id }, { $set: { "reply_to.body": null } });
-  await publish(`app:${app._id}`, { type: "message-deleted", id });
+  await publish(`app:${app._id}`, { type: "message-updated", id });
   await publish("hosts", { type: "message", application_id: app._id });
   return Response.json({ ok: true });
 });

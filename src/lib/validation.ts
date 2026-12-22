@@ -107,8 +107,13 @@ export const messageCreateSchema = z
   })
   .strict();
 
+export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const; // same list as the chat menu
+const reaction = z.enum(REACTIONS).nullable(); // null takes the reaction away
+const hostName = z.string().trim().min(1, "Please write your name").max(60);
+export const hostReactionSchema = z.object({ emoji: reaction, author_name: hostName }).strict();
+
 export const hostMessageSchema = messageCreateSchema
-  .extend({ author_name: z.string().trim().min(1, "Please write your name").max(60) })
+  .extend({ author_name: hostName })
   .strict();
 
 export const proposalCreateSchema = z
@@ -120,9 +125,10 @@ export const proposalCreateSchema = z
   })
   .strict();
 
-export const proposalActionSchema = z.discriminatedUnion("action", [
+export const messageActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("withdraw") }).strict(), // host
-  z.object({ action: z.literal("respond"), accept: z.boolean() }).strict() // guest
+  z.object({ action: z.literal("respond"), accept: z.boolean() }).strict(), // guest
+  z.object({ action: z.literal("react"), emoji: reaction }).strict() // either side, on a text message
 ]);
 
 /* ---------- questions document ---------- */
