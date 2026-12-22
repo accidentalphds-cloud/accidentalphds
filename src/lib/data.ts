@@ -54,6 +54,9 @@ export interface ApplicationDoc {
   status: "new" | "reviewed" | "shortlisted" | "invited" | "scheduled" | "declined";
   recording_at: string | null;
   read_at: string | null;
+  edited_at?: string | null; // the guest's latest change after applying
+  edited_fields?: string[]; // what changed since the hosts last looked
+  edit_seen_at?: string | null; // the edited_at the hosts have looked at
   host_last_read_at: string | null;
   guest_last_read_at: string | null;
 }

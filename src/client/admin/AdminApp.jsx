@@ -15,7 +15,7 @@ import RecordingWhen from "../chat/RecordingWhen.jsx";
 import CalendarMenu from "../chat/CalendarMenu.jsx";
 import { CloudRecordings, SavedRecordings } from "../call/SavedRecordings.jsx";
 import {
-  backendConfigured, currentHost, deleteApplication, listApplications, saveNotes, sendMessage, signIn, signOut, subscribe, updateApplication
+  backendConfigured, currentHost, deleteApplication, editedParts, hasNewEdit, listApplications, saveNotes, sendMessage, signIn, signOut, subscribe, updateApplication
 } from "./backend.js";
 
 /* Hosts work with three groups. Older applications may still hold a finer status (reviewed, shortlisted, scheduled) */
@@ -174,6 +174,12 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
     </div>
   );
 
+  // looking at the application counts as having seen what the guest changed
+  const newEdit = hasNewEdit(app) ? app.edited_at : null;
+  useEffect(() => {
+    if (tab === "application" && newEdit) onChange(app.id, { edit_seen_at: newEdit }).catch(() => {});
+  }, [tab, newEdit, app.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const profile = app.profile_link && safeUrl(app.profile_link);
   const facts = [
     ["Current role", app.role],
@@ -206,7 +212,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
 
       <div className="admin-tabs" role="tablist" ref={tabsRef}>
         <button role="tab" aria-selected={tab === "application"} className={tab === "application" ? "active" : ""} onClick={() => setTab("application")}>
-          📄 Application
+          📄 Application {newEdit && tab !== "application" && <span className="admin-unsaved" title="Updated by the guest">•</span>}
         </button>
         <button role="tab" aria-selected={tab === "status"} className={tab === "status" ? "active" : ""} onClick={() => setTab("status")}>
           📋 Status {dirty && tab !== "status" && <span className="admin-unsaved" title="Unsaved changes">•</span>}
@@ -337,6 +343,7 @@ Recording room: ${window.location.origin}/call/${app.id}`}
 
       {tab === "application" && (
         <>
+        {app.edited_at && <p className="admin-edited">✏️ {app.name.split(" ")[0]} updated this on {fmtDateTime(app.edited_at)}: <strong>{editedParts(app)}</strong></p>}
         {facts.length > 0 && (
           <dl className="admin-facts">
             {facts.map(([k, v]) => (
@@ -374,7 +381,7 @@ Recording room: ${window.location.origin}/call/${app.id}`}
               </button>
             )}
           </div>
-          {!app.cv_json && !app.cv_text && <p className="admin-muted">No CV was uploaded with this application.</p>}
+          {!app.cv_json && !app.cv_text && <p className="admin-muted">No CV yet. You can ask {app.name.split(" ")[0]} for it in the chat: they can add it in their Application tab.</p>}
           {app.cv_json && !showRawCv && <CvPreview cv={app.cv_json} />}
           {app.cv_text && (showRawCv || !app.cv_json) && <pre className="admin-cv-text">{app.cv_text}</pre>}
         </div>
@@ -437,7 +444,7 @@ function Dashboard({ host, onSignOut }) {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const activity = (a) => (a.last?.created_at > a.created_at ? a.last.created_at : a.created_at);
+    const activity = (a) => [a.created_at, a.last?.created_at || "", hasNewEdit(a) ? a.edited_at : ""].sort().pop();
     return [...(apps || [])].sort((x, y) => activity(y).localeCompare(activity(x))).filter(
       (a) =>
         (filter === "all" || groupOf(a.status) === filter) &&
@@ -543,6 +550,7 @@ function Dashboard({ host, onSignOut }) {
                     </>
                   )}
                   {a.topic && <span className="admin-row-topic"><b>Topic:</b> {a.topic}</span>}
+                  {hasNewEdit(a) && <span className="admin-row-edited">✏️ Updated: {editedParts(a)}</span>}
                   {a.unread > 0 && (
                     <span className="admin-row-new">💬 {a.unread} new {a.unread === 1 ? "message" : "messages"}</span>
                   )}

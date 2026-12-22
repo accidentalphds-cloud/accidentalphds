@@ -165,6 +165,25 @@ export async function saveApplication(record) {
   return { id: application.id, where: "database" };
 }
 
+/** Guest: change an application already sent. cv: undefined = keep it, null = remove it, else the newly read CV */
+export async function editApplication(id, data, cv) {
+  const { consent, cv_text, cv_json, ...body } = toRecord(data, cv);
+  void consent;
+  if (cv !== undefined) body.cv = cv ? { text: cv_text, json: cv_json } : null;
+  const { application } = await api(`/api/applications/${id}`, { method: "PUT", body });
+  emitAuth(); // the profile may have changed too
+  return application;
+}
+
+/** Parts of an application as people know them, for "Updated: CV, Phone" */
+const PART_NAMES = {
+  name: "Name", phone: "Phone", location: "Location", role: "Current role", institution: "Institution", field: "Field of research",
+  topic: "Topic", story: "Story", themes: "Topics to discuss", format: "Recording format", available_from: "Available from",
+  preferred_time: "Preferred time", profile_link: "Profile link", referral: "How they heard about us", experience: "Podcast experience", cv: "CV"
+};
+export const editedParts = (app) => (app.edited_fields || []).map((f) => PART_NAMES[f] || f).join(", ");
+export const hasNewEdit = (app) => Boolean(app.edited_at && app.edit_seen_at !== app.edited_at);
+
 /** The guest's own applications (with unread host messages) */
 export async function myApplications() {
   const { applications } = await api("/api/applications");
@@ -200,6 +219,7 @@ export async function updateApplication(id, patch) {
   if (patch.status) body.status = patch.status;
   if (patch.recording_at !== undefined) body.recording_at = patch.recording_at; // null clears it
   if (patch.read_at) body.read = true;
+  if (patch.edit_seen_at) body.edit_seen_at = patch.edit_seen_at;
   if (!Object.keys(body).length) return; // read receipts go through markRead()
   await api(`/api/applications/${id}`, { method: "PATCH", body });
 }

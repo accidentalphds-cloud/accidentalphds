@@ -88,11 +88,18 @@ export const applicationCreateSchema = z
   })
   .strict();
 
+/** Guest: change an application already sent. cv: left out = keep it, null = remove it */
+export const applicationEditSchema = applicationCreateSchema
+  .omit({ consent: true, cv_text: true, cv_json: true })
+  .extend({ cv: z.object({ text: z.string().trim().max(60_000), json: cvJson }).strict().nullable().optional() })
+  .strict();
+
 /* ---------- host review ---------- */
 export const applicationUpdateSchema = z
   .object({
     status: z.enum(STATUSES).optional(),
     read: z.literal(true).optional(), // mark as opened
+    edit_seen_at: z.iso.datetime().optional(), // the guest's change (its edited_at) that was looked at
     recording_at: z.iso.datetime({ offset: true, message: "Not a valid date and time" }).nullable().optional() // null clears it
   })
   .strict()

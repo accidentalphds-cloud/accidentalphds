@@ -4,7 +4,7 @@ import { cvToText, formFieldsFromCv } from "../cv/parseCv.js";
 import CvUpload from "./CvUpload.jsx";
 import AuthForm from "../account/AuthForm.jsx";
 import useUser from "../chat/useUser.js";
-import { getMyProfile, saveApplication, toRecord, updateMyProfile } from "../admin/backend.js";
+import { editApplication, getMyProfile, saveApplication, toRecord, updateMyProfile } from "../admin/backend.js";
 
 const ROLES = [
   "PhD student", "PhD graduate", "Postdoctoral researcher", "Faculty / Professor",
@@ -88,14 +88,18 @@ export default function GuestForm() {
 }
 
 /* ---------------- the application form (for logged-in guests) ---------------- */
-function ApplicationForm({ profile, accountEmail }) {
+/** With `app`, it changes an application already sent: filled in with its answers, then onSaved(application) */
+export function ApplicationForm({ profile, accountEmail, app = null, onSaved, onCancel }) {
+  const start = app ? { ...app, full_name: app.name } : profile;
+  const [savedCv] = useState(app?.cv_json || null); // as it was when they opened the form (the page refreshes in the background)
+  const themesPicked = Array.isArray(app?.themes) ? app.themes : String(app?.themes || "").split(/\s*,\s*/);
   const formRef = useRef(null);
   const successRef = useRef(null);
   const [invalid, setInvalid] = useState(() => new Set());
   const [status, setStatus] = useState("idle"); // idle | sending | sent
   const [error, setError] = useState("");
   const [demo, setDemo] = useState(false);
-  const [cv, setCv] = useState(null); // details extracted from an uploaded CV (the file itself is gone)
+  const [cv, setCv] = useState(savedCv); // details extracted from an uploaded CV (the file itself is gone)
   const [autoFilled, setAutoFilled] = useState([]);
 
   /** Fill empty form fields from the CV; never overwrite what the visitor typed */
@@ -173,6 +177,15 @@ function ApplicationForm({ profile, accountEmail }) {
     data._subject = `Guest application: ${data.name}`;
 
     setStatus("sending");
+    if (app) {
+      try {
+        onSaved(await editApplication(app.id, data, cv === savedCv ? undefined : cv));
+      } catch (ex) {
+        setStatus("idle");
+        setError(`Sorry, your changes couldn't be saved (${ex.message}). Please try again.`);
+      }
+      return;
+    }
     try {
       // 1. Save it where the hosts' dashboard can read it (database, or this browser in demo mode)
       const { where } = await saveApplication(toRecord(data, cv));
@@ -220,7 +233,8 @@ function ApplicationForm({ profile, accountEmail }) {
           <form ref={formRef} className="guest-form" noValidate onSubmit={handleSubmit} onInput={clearInvalid} onChange={clearInvalid}>
             <fieldset>
               <legend>Your CV <small>(optional)</small></legend>
-              <CvUpload cv={cv} onParsed={applyCv} onRemove={removeCv} />
+              {app?.cv_text && !savedCv && !cv && <p className="admin-muted">Your CV details are already in your application. Uploading a file here replaces them.</p>}
+              <CvUpload cv={cv} onParsed={applyCv} onRemove={removeCv} editing={!!app} saved={!!savedCv && cv === savedCv} />
               {autoFilled.length > 0 && (
                 <p className="cv-filled-note">
                   Filled in from your CV: {autoFilled.length} field{autoFilled.length > 1 ? "s" : ""}. Fields you had
@@ -234,7 +248,7 @@ function ApplicationForm({ profile, accountEmail }) {
               <div className="field-row">
                 <label className="field">
                   <span>Full name <b>*</b></span>
-                  <input type="text" name="name" required autoComplete="name" className={cls("name")} defaultValue={profile.full_name || ""} />
+                  <input type="text" name="name" required autoComplete="name" className={cls("name")} defaultValue={start.full_name || ""} />
                 </label>
                 <label className="field">
                   <span>Email <b>*</b></span>
@@ -244,29 +258,29 @@ function ApplicationForm({ profile, accountEmail }) {
               <div className="field-row">
                 <label className="field">
                   <span>Phone / WhatsApp</span>
-                  <input type="tel" name="phone" autoComplete="tel" defaultValue={profile.phone || ""} />
+                  <input type="tel" name="phone" autoComplete="tel" defaultValue={start.phone || ""} />
                 </label>
                 <label className="field">
                   <span>City, Country</span>
-                  <input type="text" name="location" defaultValue={profile.location || ""} />
+                  <input type="text" name="location" defaultValue={start.location || ""} />
                 </label>
               </div>
               <div className="field-row">
                 <label className="field">
                   <span>Current role <b>*</b></span>
-                  <select name="role" required defaultValue={profile.role || ""} className={cls("role")}>
+                  <select name="role" required defaultValue={start.role || ""} className={cls("role")}>
                     <option value="">Select one</option>
                     {ROLES.map((r) => <option key={r}>{r}</option>)}
                   </select>
                 </label>
                 <label className="field">
                   <span>Institution / Organisation</span>
-                  <input type="text" name="institution" defaultValue={profile.institution || ""} />
+                  <input type="text" name="institution" defaultValue={start.institution || ""} />
                 </label>
               </div>
               <label className="field">
                 <span>Field of research <b>*</b></span>
-                <input type="text" name="field" required placeholder="e.g. Marine biology, Machine learning, History" className={cls("field")} defaultValue={profile.field || ""} />
+                <input type="text" name="field" required placeholder="e.g. Marine biology, Machine learning, History" className={cls("field")} defaultValue={start.field || ""} />
               </label>
             </fieldset>
 
@@ -274,18 +288,18 @@ function ApplicationForm({ profile, accountEmail }) {
               <legend>Your story</legend>
               <label className="field">
                 <span>What would you like to talk about? <b>*</b></span>
-                <textarea name="topic" rows={4} required placeholder="A topic, a lesson, an experience you want to share" className={cls("topic")} />
+                <textarea name="topic" rows={4} required placeholder="A topic, a lesson, an experience you want to share" className={cls("topic")} defaultValue={app?.topic || ""} />
               </label>
               <label className="field">
                 <span>What's your "accidental" story?</span>
-                <textarea name="story" rows={3} placeholder="How did you end up in research? Plans that went sideways are welcome." />
+                <textarea name="story" rows={3} placeholder="How did you end up in research? Plans that went sideways are welcome." defaultValue={app?.story || ""} />
               </label>
               <div className="field">
                 <span>Topics you're comfortable discussing</span>
                 <div className="chip-options">
                   {THEMES.map((t) => (
                     <label key={t}>
-                      <input type="checkbox" name="themes" value={t} />
+                      <input type="checkbox" name="themes" value={t} defaultChecked={themesPicked.includes(t)} />
                       <i>{t}</i>
                     </label>
                   ))}
@@ -298,19 +312,19 @@ function ApplicationForm({ profile, accountEmail }) {
               <div className="field">
                 <span>Recording format <b>*</b></span>
                 <div className={`radio-options ${cls("format") ?? ""}`}>
-                  <label><input type="radio" name="format" value="Remote" required /> Remote (video call)</label>
-                  <label><input type="radio" name="format" value="In person" /> In person</label>
-                  <label><input type="radio" name="format" value="Either" /> Either works</label>
+                  <label><input type="radio" name="format" value="Remote" required defaultChecked={app?.format === "Remote"} /> Remote (video call)</label>
+                  <label><input type="radio" name="format" value="In person" defaultChecked={app?.format === "In person"} /> In person</label>
+                  <label><input type="radio" name="format" value="Either" defaultChecked={app?.format === "Either"} /> Either works</label>
                 </div>
               </div>
               <div className="field-row">
                 <label className="field">
                   <span>Earliest date you're available</span>
-                  <input type="date" name="available_from" />
+                  <input type="date" name="available_from" defaultValue={app?.available_from || ""} />
                 </label>
                 <label className="field">
                   <span>Preferred time</span>
-                  <select name="preferred_time" defaultValue="">
+                  <select name="preferred_time" defaultValue={app?.preferred_time || ""}>
                     <option value="">No preference</option>
                     {TIMES.map((t) => <option key={t}>{t}</option>)}
                   </select>
@@ -319,11 +333,11 @@ function ApplicationForm({ profile, accountEmail }) {
               <div className="field-row">
                 <label className="field">
                   <span>LinkedIn / website / Google Scholar</span>
-                  <input type="url" name="profile_link" placeholder="https://" defaultValue={profile.profile_link || ""} />
+                  <input type="url" name="profile_link" placeholder="https://" defaultValue={start.profile_link || ""} />
                 </label>
                 <label className="field">
                   <span>How did you hear about us?</span>
-                  <select name="referral" defaultValue="">
+                  <select name="referral" defaultValue={app?.referral || ""}>
                     <option value="">Select one</option>
                     {REFERRALS.map((r) => <option key={r}>{r}</option>)}
                   </select>
@@ -332,8 +346,8 @@ function ApplicationForm({ profile, accountEmail }) {
               <div className="field">
                 <span>Have you been on a podcast before?</span>
                 <div className="radio-options">
-                  <label><input type="radio" name="experience" value="Yes" /> Yes</label>
-                  <label><input type="radio" name="experience" value="No" /> No, first time</label>
+                  <label><input type="radio" name="experience" value="Yes" defaultChecked={app?.experience === "Yes"} /> Yes</label>
+                  <label><input type="radio" name="experience" value="No" defaultChecked={app?.experience === "No"} /> No, first time</label>
                 </div>
               </div>
             </fieldset>
@@ -341,18 +355,25 @@ function ApplicationForm({ profile, accountEmail }) {
             {/* Spam trap: humans never see this */}
             <input type="text" name="_gotcha" className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" />
 
-            <label className={`consent ${cls("consent") ?? ""}`}>
+            {!app && <label className={`consent ${cls("consent") ?? ""}`}>
               <input type="checkbox" name="consent" required />
               <span>
                 I agree that my profile and application (including any details read from my CV) are stored securely, that
                 only the three hosts can read them, and that they may message me here about appearing on the podcast. <b>*</b>
               </span>
-            </label>
+            </label>}
 
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button type="submit" className="btn btn-primary btn-block" disabled={status === "sending"}>
-              {status === "sending" ? "Sending…" : "Send my application"}
-            </button>
+            {app ? (
+              <div className="acct-actions">
+                <button type="submit" className="btn btn-primary" disabled={status === "sending"}>{status === "sending" ? "Saving…" : "Save changes"}</button>
+                <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={status === "sending"}>Cancel</button>
+              </div>
+            ) : (
+              <button type="submit" className="btn btn-primary btn-block" disabled={status === "sending"}>
+                {status === "sending" ? "Sending…" : "Send my application"}
+              </button>
+            )}
           </form>
         )}
     </>

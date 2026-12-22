@@ -9,6 +9,8 @@ import useUser from "../chat/useUser.js";
 import ChatThread from "../chat/ChatThread.jsx";
 // the Word-style editor is large, so it's only downloaded when the Questions tab is opened
 const QuestionsDoc = lazy(() => import("../questions/QuestionsDoc.jsx"));
+// the application form (and its CV reader) is only downloaded when they edit
+const ApplicationForm = lazy(() => import("../components/GuestForm.jsx").then((m) => ({ default: m.ApplicationForm })));
 import { fmtWhen } from "../chat/time.js";
 import RecordingWhen from "../chat/RecordingWhen.jsx";
 import CalendarMenu from "../chat/CalendarMenu.jsx";
@@ -133,25 +135,51 @@ Join the recording room from your profile: ${window.location.origin}/call/${app.
   );
 }
 
-function ApplicationDetails({ app }) {
+const fmtDay = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+
+function ApplicationDetails({ app, saved, onEdit }) {
+  const hasCv = Boolean(app.cv_json || app.cv_text);
+  const rows = [
+    ["Topic", app.topic],
+    ["Your story", app.story],
+    ["Topics you're comfortable discussing", Array.isArray(app.themes) ? app.themes.join(", ") : app.themes],
+    ["Current role", app.role],
+    ["Institution", app.institution],
+    ["Field of research", app.field],
+    ["Location", app.location],
+    ["Phone / WhatsApp", app.phone],
+    ["Profile link", app.profile_link],
+    ["Recording format", app.format],
+    ["Available from", app.available_from && fmtDay(`${app.available_from}T12:00`)],
+    ["Preferred time", app.preferred_time],
+    ["Been on a podcast before", app.experience]
+  ];
   return (
     <section className="acct-card acct-app">
       <div className="acct-app-head">
         <div>
           <h2>Your application</h2>
-          <p className="admin-muted">Sent {new Date(app.created_at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}</p>
+          <p className="admin-muted">Sent {fmtDay(app.created_at)}{app.edited_at && ` · updated ${fmtDay(app.edited_at)}`}</p>
         </div>
         <span className={`admin-status s-${app.status}`}>{GUEST_STATUS[app.status] || "Received"}</span>
       </div>
+      {saved && <p className="acct-saved" role="status">✓ Saved. The hosts can see your changes.</p>}
       {app.recording_at && (
         <p className="acct-note">📌 Recording confirmed: <strong>{fmtWhen(app.recording_at)}</strong>. Open the Chat tab to join the recording room.</p>
       )}
-      <div className="acct-summary acct-summary-open">
-        <p><strong>Topic:</strong> {app.topic}</p>
-        {app.story && <p><strong>Your story:</strong> {app.story}</p>}
-        {app.format && <p><strong>Format:</strong> {app.format}</p>}
-        {app.cv_text && <p className="admin-muted">CV details were included.</p>}
+      <div className={`acct-cv ${hasCv ? "" : "missing"}`}>
+        <span>{hasCv ? "✓ Your CV is included." : "📄 You haven't added your CV yet. It helps the hosts prepare."}</span>
+        {!hasCv && <button className="btn btn-primary btn-xs" onClick={onEdit}>Add my CV</button>}
       </div>
+      <dl className="acct-rows">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v || <span className="admin-muted">Not added</span>}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="acct-actions"><button className="btn btn-ghost btn-xs" onClick={onEdit}>Edit application</button></div>
     </section>
   );
 }
@@ -203,6 +231,8 @@ export default function AccountApp() {
   const [apps, setApps] = useState(null);
   const [selected, setSelected] = useState(null);
   const [view, setView] = useState(null); // null = pick a sensible default below
+  const [editing, setEditing] = useState(null); // id of the application being changed
+  const [savedId, setSavedId] = useState(null); // just changed: say so
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -237,7 +267,14 @@ export default function AccountApp() {
   // with an application, open on the chat; without one, on the application (which invites them to apply)
   const current = view === "profile" ? "profile" : app ? view || "chat" : "application";
   const tabs = app ? TABS : TABS.slice(0, 1);
-  const go = (v) => { setView(v); window.scrollTo({ top: 0 }); };
+  const go = (v) => { setView(v); setSavedId(null); window.scrollTo({ top: 0 }); };
+  const editApp = apps?.find((a) => a.id === editing);
+  const endEdit = (saved) => {
+    if (saved) setApps((list) => list.map((a) => (a.id === saved.id ? { ...a, ...saved } : a)));
+    setSavedId(saved?.id ?? null);
+    setEditing(null);
+    window.scrollTo({ top: 0 });
+  };
 
   return (
     <div className="acct">
@@ -278,6 +315,7 @@ export default function AccountApp() {
             {tabs.map(([v, label]) => (
               <button key={v} role="tab" aria-selected={current === v} className={current === v ? "active" : ""} onClick={() => go(v)}>
                 {label}
+                {v === "application" && editApp && current !== "application" && <span className="admin-unsaved" title="You have unsaved changes">•</span>}
                 {v === "chat" && app?.unread > 0 && current !== "chat" && <span className="unread-dot">{app.unread}</span>}
               </button>
             ))}
@@ -319,7 +357,18 @@ export default function AccountApp() {
               <Link className="btn btn-primary" href="/#guest">Apply to be a guest</Link>
             </section>
           )}
-          {app && current === "application" && <ApplicationDetails app={app} />}
+          {app && current === "application" && editing !== app.id && (
+            <ApplicationDetails app={app} saved={savedId === app.id} onEdit={() => { setEditing(app.id); setSavedId(null); window.scrollTo({ top: 0 }); }} />
+          )}
+          {/* stays in the page while they look at the chat again, so nothing they typed is lost */}
+          {editApp && (
+            <div className="acct-edit" hidden={current !== "application" || app?.id !== editApp.id}>
+              <h2>Edit your application</h2>
+              <Suspense fallback={<p className="admin-muted">Opening the form…</p>}>
+                <ApplicationForm key={editApp.id} app={editApp} accountEmail={user.email} onSaved={endEdit} onCancel={() => endEdit(null)} />
+              </Suspense>
+            </div>
+          )}
           {app && current === "chat" && <ApplicationChat key={app.id} app={app} onChanged={load} />}
           {app && current === "questions" && (
             <div className="acct-view">
