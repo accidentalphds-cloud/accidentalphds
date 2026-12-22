@@ -61,7 +61,7 @@ export const PATCH = route<Ctx>(async (req, ctx) => {
 
 /**
  * Delete a text message for everyone. Guests can delete their own; hosts can delete anything the hosts wrote.
- * The text is erased, also where it was quoted; a "deleted" note stays in the chat.
+ * The text is erased, also where it was quoted or forwarded; a "deleted" note stays in the chat.
  */
 export const DELETE = route<Ctx>(async (req, ctx) => {
   const user = await requireUser(req);
@@ -72,6 +72,8 @@ export const DELETE = route<Ctx>(async (req, ctx) => {
   if (msg.sender !== user.role) throw new ApiError(403, "You can only delete your own messages");
   await col.messages().updateOne({ _id: id }, { $set: { body: null, deleted_at: nowIso(), reply_to: null, reactions: [] } });
   await col.messages().updateMany({ application_id: app._id, "reply_to.id": id }, { $set: { "reply_to.body": null } });
+  const copies = await col.hostMessages().updateMany({ "forwarded.id": id }, { $set: { "forwarded.body": null } });
+  if (copies.modifiedCount) await publish("hosts", { type: "host-chat" });
   await publish(`app:${app._id}`, { type: "message-updated", id });
   await publish("hosts", { type: "message", application_id: app._id });
   return Response.json({ ok: true });

@@ -239,8 +239,8 @@ export async function listHostMessages() {
   return messages;
 }
 
-export async function sendHostMessage(authorName, body, replyTo) {
-  await api("/api/host-chat", { method: "POST", body: { author_name: authorName, body: body.trim(), reply_to: replyTo || null } });
+export async function sendHostMessage(authorName, body, replyTo, forwardOf) {
+  await api("/api/host-chat", { method: "POST", body: { author_name: authorName, body: body.trim(), reply_to: replyTo || null, forward_of: forwardOf || null } });
 }
 
 export async function reactToHostMessage(messageId, authorName, emoji) {

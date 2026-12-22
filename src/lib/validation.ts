@@ -114,8 +114,13 @@ const hostName = z.string().trim().min(1, "Please write your name").max(60);
 export const hostReactionSchema = z.object({ emoji: reaction, author_name: hostName }).strict();
 
 export const hostMessageSchema = messageCreateSchema
-  .extend({ author_name: hostName })
-  .strict();
+  .extend({
+    author_name: hostName,
+    body: z.string().trim().max(4000, "Message is too long (max 4000 characters)"), // may be empty when forwarding
+    forward_of: z.string().min(1).max(64).nullish() // id of a guest-chat message
+  })
+  .strict()
+  .refine((v) => v.body || v.forward_of, { message: "Message is empty", path: ["body"] });
 
 export const proposalCreateSchema = z
   .object({

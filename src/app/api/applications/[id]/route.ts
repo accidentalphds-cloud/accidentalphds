@@ -58,6 +58,7 @@ export const DELETE = route<Ctx>(async (req, ctx) => {
   await Promise.all([
     col.applications().deleteOne({ _id: id }),
     col.messages().deleteMany({ application_id: id }),
+    col.hostMessages().updateMany({ "forwarded.application_id": id }, { $set: { "forwarded.body": null } }),
     col.questions().deleteOne({ _id: id }),
     col.notes().deleteOne({ _id: id }),
     col.recordings().deleteMany({ application_id: id })

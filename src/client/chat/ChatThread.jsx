@@ -169,7 +169,7 @@ const SWIPE_PX = 55;
 
 /* ================================================================ */
 export default function ChatThread({
-  appId, role, title, subtitle, avatar, actions, banner, otherLastReadAt, myLastReadAt, onChanged, emptyHint, room
+  appId, role, title, subtitle, avatar, actions, banner, otherLastReadAt, myLastReadAt, onChanged, emptyHint, room, onForward, forward, onForwardEnd
 }) {
   const roomRef = useRef(room);
   roomRef.current = room;
@@ -347,7 +347,7 @@ export default function ChatThread({
 
   const deliver = async (tmp) => {
     try {
-      await (room ? room.send(tmp.body, tmp.reply_to?.id) : sendMessage(appId, tmp.body, tmp.reply_to?.id));
+      await (room ? room.send(tmp.body, tmp.reply_to?.id, tmp.forwarded?.id) : sendMessage(appId, tmp.body, tmp.reply_to?.id));
       await load();
       setPending((p) => p.filter((x) => x.id !== tmp.id));
     } catch (ex) {
@@ -359,11 +359,12 @@ export default function ChatThread({
   const send = (e) => {
     e?.preventDefault();
     const body = text.trim();
-    if (!body) return;
-    const tmp = { id: `tmp-${Date.now()}`, body, created_at: new Date().toISOString(), sender: role, author_name: room?.me, kind: "text", reply_to: replyTo, pending: true };
+    if (!body && !forward) return;
+    const tmp = { id: `tmp-${Date.now()}`, body, created_at: new Date().toISOString(), sender: role, author_name: room?.me, kind: "text", reply_to: replyTo, forwarded: forward, pending: true };
     setPending((p) => [...p, tmp]);
     setText("");
     setReplyTo(null);
+    onForwardEnd?.();
     setPanel(null);
     inputRef.current?.focus();
     deliver(tmp);
@@ -387,7 +388,8 @@ export default function ChatThread({
   /* ----- reply & delete ----- */
   const authorOf = (m) => m.author_name || (m.sender === "host" ? "Host" : "Guest");
   const startReply = (m) => {
-    setReplyTo({ id: m.id, author_name: authorOf(m), body: m.body || "" });
+    onForwardEnd?.();
+    setReplyTo({ id: m.id, author_name: authorOf(m), body: m.body || (m.forwarded ? "↪ Forwarded message" : "") });
     inputRef.current?.focus();
   };
   const remove = (m) => {
@@ -402,7 +404,7 @@ export default function ChatThread({
   };
   const isMyReaction = (r) => (room ? room.isMyReaction(r) : r.by === role);
   const react = (m, emoji) => act(() => (room ? room.react(m.id, emoji) : reactToMessage(m.id, emoji)));
-  const copy = (m) => navigator.clipboard.writeText(m.body || "").catch(() => setError("Couldn't copy the message."));
+  const copy = (m) => navigator.clipboard.writeText(m.body || m.forwarded?.body || "").catch(() => setError("Couldn't copy the message."));
 
   /* ----- message menu: hold or swipe on phones, arrow / right-click / double-click on computers ----- */
   const openMenu = (m, bubble) => {
@@ -477,6 +479,8 @@ export default function ChatThread({
     el.classList.add("flash");
   };
 
+  useEffect(() => { if (forward) inputRef.current?.focus(); }, [forward]);
+
   const insertEmoji = (emo) => {
     const el = inputRef.current;
     const start = el?.selectionStart ?? text.length;
@@ -502,6 +506,7 @@ export default function ChatThread({
         onReact={(e) => react(menu.m, e)}
         onReply={() => startReply(menu.m)}
         onCopy={() => copy(menu.m)}
+        onForward={onForward && (() => onForward({ id: menu.m.id, author_name: authorOf(menu.m), body: menu.m.body || "" }))}
         onDelete={() => setDeleting(menu.m)}
         onClose={() => setMenu(null)}
       />
@@ -569,6 +574,13 @@ export default function ChatThread({
                     <span>{m.reply_to.body ?? "Deleted message"}</span>
                   </button>
                 )}
+                {m.forwarded && (
+                  <span className="cx-quote cx-forwarded">
+                    <em>↪ Forwarded from {m.forwarded.guest_name}'s chat</em>
+                    <strong>{m.forwarded.author_name}</strong>
+                    <span className="full">{m.forwarded.body ?? "Deleted message"}</span>
+                  </span>
+                )}
                 {m.deleted_at
                   ? <span className="cx-text cx-deleted">🚫 {mine ? "You deleted this message" : "This message was deleted"}</span>
                   : <span className="cx-text"><Linkified text={m.body || ""} /></span>}
@@ -617,6 +629,15 @@ export default function ChatThread({
           <ProposePopover onClose={() => setPanel(null)} onPropose={(iso, note) => act(() => proposeDate(appId, iso, note))} />
         )}
 
+        {forward && (
+          <div className="cx-replying">
+            <span className="cx-quote">
+              <strong>↪ Forwarding {forward.author_name}'s message</strong>
+              <span>{forward.body}</span>
+            </span>
+            <button type="button" className="cx-icon-btn" onClick={onForwardEnd} aria-label="Cancel forwarding">✕</button>
+          </div>
+        )}
         {replyTo && (
           <div className="cx-replying">
             <span className="cx-quote">
@@ -641,7 +662,7 @@ export default function ChatThread({
             rows={1}
             value={text}
             maxLength={4000}
-            placeholder={room ? "Message the hosts" : "Type a message"}
+            placeholder={forward ? "Add a comment (optional)" : room ? "Message the hosts" : "Type a message"}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -651,7 +672,7 @@ export default function ChatThread({
             }}
             aria-label="Message"
           />
-          <button className="cx-send" disabled={!text.trim()} aria-label="Send">
+          <button className="cx-send" disabled={!text.trim() && !forward} aria-label="Send">
             <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6.5 16-2.5-6.5L4 12z" fill="currentColor" /></svg>
           </button>
         </form>

@@ -18,7 +18,7 @@ function useEscape(onClose) {
 const Icon = ({ d }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 
 /** anchor: the bubble's position on screen; mine: opens towards the left, like the bubble */
-export function MessageMenu({ anchor, mine, reaction, onReact, onReply, onCopy, onDelete, onClose }) {
+export function MessageMenu({ anchor, mine, reaction, onReact, onReply, onCopy, onForward, onDelete, onClose }) {
   const ref = useRef(null);
   const [pos, setPos] = useState(null);
   useEscape(onClose);
@@ -46,6 +46,7 @@ export function MessageMenu({ anchor, mine, reaction, onReact, onReply, onCopy, 
         <div className="wm-items">
           <button type="button" role="menuitem" onClick={pick(onReply)}><Icon d="M10 7 4 12.5 10 18v-3.6c5 0 8 1.4 10 4.6-.5-5.5-4-8.600-10-8.900V7z" />Reply</button>
           <button type="button" role="menuitem" onClick={pick(onCopy)}><Icon d="M9 9h10v11H9zM5 15V4h10" />Copy</button>
+          {onForward && <button type="button" role="menuitem" onClick={pick(onForward)}><Icon d="M14 7l6 5.500L14 18v-3.600c-5 0-8 1.400-10 4.600.5-5.500 4-8.600 10-8.900V7z" />Forward to hosts</button>}
           <button type="button" role="menuitem" className="del" onClick={pick(onDelete)}><Icon d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10 10.500v5.500M14 10.500v5.500" />Delete</button>
         </div>
       </div>

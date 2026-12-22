@@ -38,7 +38,8 @@ export function useHostChatUnread(open) {
   return count;
 }
 
-export default function HostChat() {
+/** forward: a guest-chat message waiting to be sent here ({ id, guest_name, author_name, body }) */
+export default function HostChat({ forward, onForwardEnd }) {
   const [name, setName] = useState(() => read(NAME_KEY));
   const [draft, setDraft] = useState(() => read(NAME_KEY) || read("aphds-call-name"));
   const [editing, setEditing] = useState(!name);
@@ -48,7 +49,7 @@ export default function HostChat() {
     isMine: (m) => same(m.author_name, name),
     me: name,
     list: listHostMessages,
-    send: (body, replyTo) => sendHostMessage(name, body, replyTo),
+    send: (body, replyTo, forwardOf) => sendHostMessage(name, body, replyTo, forwardOf),
     remove: deleteHostMessage,
     react: (id, emoji) => reactToHostMessage(id, name, emoji),
     isMyReaction: (r) => same(r.by, name),
@@ -89,6 +90,8 @@ export default function HostChat() {
       appId="hosts"
       role="host"
       room={room}
+      forward={forward}
+      onForwardEnd={onForwardEnd}
       title="Hosts chat"
       subtitle="🔒 Only hosts can see this"
       avatar={<HostsAvatar />}

@@ -24,7 +24,7 @@ export const PATCH = route<Ctx>(async (req, ctx) => {
 export const DELETE = route<Ctx>(async (req, ctx) => {
   assertHost(await requireUser(req));
   const { id } = await ctx.params;
-  const res = await col.hostMessages().updateOne({ _id: id }, { $set: { body: "", deleted_at: nowIso(), reply_to: null, reactions: [] } });
+  const res = await col.hostMessages().updateOne({ _id: id }, { $set: { body: "", deleted_at: nowIso(), reply_to: null, forwarded: null, reactions: [] } });
   if (!res.matchedCount) throw notFound("Message not found");
   await col.hostMessages().updateMany({ "reply_to.id": id }, { $set: { "reply_to.body": null } });
   await publish("hosts", { type: "host-chat" });

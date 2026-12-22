@@ -98,6 +98,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
   const [tab, setTab] = useState(app.unread > 0 ? "chat" : "application");
 
   const [chatWith, setChatWith] = useState("guest"); // "guest" | "hosts"
+  const [forward, setForward] = useState(null); // guest message on its way to the hosts chat
   const hostUnread = useHostChatUnread(tab === "chat" && chatWith === "hosts");
 
   useEffect(() => {
@@ -283,7 +284,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
 
       {tab === "chat" && (
         <div className="hc-switch" role="group" aria-label="Who to chat with">
-          <button type="button" className={chatWith === "guest" ? "active" : ""} aria-pressed={chatWith === "guest"} onClick={() => setChatWith("guest")}>
+          <button type="button" className={chatWith === "guest" ? "active" : ""} aria-pressed={chatWith === "guest"} onClick={() => { setChatWith("guest"); setForward(null); }}>
             💬 {app.name.split(" ")[0]} (guest)
             {app.unread > 0 && chatWith !== "guest" && <span className="unread-dot">{app.unread}</span>}
           </button>
@@ -294,7 +295,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
         </div>
       )}
 
-      {tab === "chat" && chatWith === "hosts" && <HostChat />}
+      {tab === "chat" && chatWith === "hosts" && <HostChat forward={forward} onForwardEnd={() => setForward(null)} />}
 
       {tab === "chat" && chatWith === "guest" && (
         <ChatThread
@@ -318,6 +319,7 @@ Recording room: ${window.location.origin}/call/${app.id}`}
           otherLastReadAt={app.guest_last_read_at}
           myLastReadAt={app.host_last_read_at}
           onChanged={onRefresh}
+          onForward={(m) => { setForward({ ...m, guest_name: app.name }); setChatWith("hosts"); }}
           emptyHint={`No messages yet. Say hello to {app.name.split(" ")[0]}, or tap the calendar button to propose a recording time.`}
         />
       )}

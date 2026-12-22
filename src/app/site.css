@@ -1502,3 +1502,7 @@ button.cx-quote { cursor: pointer; }
 .admin-when-hint { font-style: normal; font-size: 0.8rem; }
 .is-proposed { color: var(--gold); }
 .is-proposed em { font-style: normal; font-weight: 400; }
+
+/* ---------- Chat: guest messages forwarded to the hosts ---------- */
+.cx-forwarded em { font-size: 0.72rem; opacity: .8; }
+.cx-quote span.full { -webkit-line-clamp: unset; display: block; white-space: pre-wrap; }

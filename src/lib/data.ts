@@ -91,12 +91,22 @@ export interface MessageDoc {
   deleted_at?: string | null; // text erased, a "deleted" note stays in the chat
 }
 
+/** A guest-chat message forwarded to the hosts (body is null once the original is deleted) */
+export interface ForwardedRef {
+  id: string;
+  application_id: string;
+  guest_name: string; // whose chat it came from
+  author_name: string;
+  body: string | null;
+}
+
 export interface HostMessageDoc {
   _id: string;
   created_at: string;
   author_id: string;
   author_name: string; // typed by the host
   body: string;
+  forwarded?: ForwardedRef | null;
   reply_to?: ReplyRef | null;
   reactions?: Reaction[];
   deleted_at?: string | null;
