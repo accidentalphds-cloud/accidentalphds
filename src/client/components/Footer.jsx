@@ -39,7 +39,10 @@ export default function Footer() {
       </div>
       <div className="container footer-bottom">
         <span>© {new Date().getFullYear()} The Accidental PhDs. All rights reserved.</span>
-        <a href="/admin" className="host-login-link">Host login</a>
+        <span className="footer-legal">
+          <a href="/privacy" className="host-login-link">Privacy</a>
+          <a href="/admin" className="host-login-link">Host login</a>
+        </span>
       </div>
     </footer>
   );

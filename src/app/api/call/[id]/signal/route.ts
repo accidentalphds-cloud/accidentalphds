@@ -8,8 +8,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /**
  * Relay one signalling message to the others in this recording room (via Redis).
- * The server attaches the sender's real role and name, and only hosts may start/stop recording
- * or tick off questions.
+ * The server attaches the sender's real role and name, and only hosts may start/stop recording,
+ * tick off questions, arrange the videos for everyone or remove someone.
  */
 export const POST = route<Ctx>(async (req, ctx) => {
   const user = await requireUser(req);
@@ -30,6 +30,8 @@ export const POST = route<Ctx>(async (req, ctx) => {
   }
   if (msg.type === "admit") await setAdmitted(id, true);
   if (msg.type === "deny") await setAdmitted(id, false);
+  // a removed guest is back in the waiting room: they can only knock until a host admits them again
+  if (msg.type === "remove" && msg.guest === true) await setAdmitted(id, false);
   await publish(`call:${id}`, { ...msg, sender: { role: user.role, name: await displayName(user) } });
   return new Response(null, { status: 204 });
 });

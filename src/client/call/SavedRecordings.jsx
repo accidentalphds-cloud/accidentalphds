@@ -2,12 +2,12 @@
 /*
   Recording lists, used in the recording room and in the host dashboard.
   - SavedRecordings: copies kept on this computer (saved every second while recording).
-  - CloudRecordings: copies uploaded to cloud storage (Cloudflare R2) while recording.
+  - CloudRecordings: copies uploaded to Google Drive (or Cloudflare R2) while recording.
 */
 import { useCallback, useEffect, useState } from "react";
 import useConfirm from "../components/useConfirm.jsx";
 import { cloudRecordingDownloadUrl, completeCloudRecording, deleteCloudRecording, listCloudRecordings } from "../admin/backend.js";
-import { deleteLocalRecording, downloadBlob, extFor, fmtBytes, fmtDuration, listLocalRecordings, recordingBlob } from "./recorder.js";
+import { deleteLocalRecording, downloadBlob, extFor, fmtBytes, fmtDuration, listLocalRecordings, recordingBlob, uploadLocalRecording } from "./recorder.js";
 
 export const fileName = (info, startedAt, kind, mime) => {
   const d = new Date(startedAt).toISOString().slice(0, 10);
@@ -33,11 +33,12 @@ function Player({ playing, onClose }) {
 }
 
 /* ---------------- copies on this computer ---------------- */
-export function SavedRecordings({ appId, info, refreshKey, title = "Recordings on this computer", emptyText = null }) {
+export function SavedRecordings({ appId, info, refreshKey, title = "Recordings on this computer", emptyText = null, drive = false, onUploaded }) {
   const [list, setList] = useState(null);
   const [busy, setBusy] = useState("");
   const [confirmDialog, ask] = useConfirm();
   const [playing, setPlaying] = useState(null); // { url, label }
+  const [sending, setSending] = useState({}); // recording id → "12 MB of 80 MB" | "done" | { error }
   const load = useCallback(() => listLocalRecordings(appId).then(setList).catch(() => setList([])), [appId]);
   useEffect(() => { load(); }, [load, refreshKey]);
   if (!list) return null;
@@ -55,6 +56,15 @@ export function SavedRecordings({ appId, info, refreshKey, title = "Recordings o
   const download = async (r) => {
     setBusy(r.id);
     try { downloadBlob(await recordingBlob(r.id), fileName(info, r.startedAt, r.kind, r.mime)); } finally { setBusy(""); }
+  };
+  const toDrive = async (r) => {
+    const say = (v) => setSending((s) => ({ ...s, [r.id]: v }));
+    say("Starting…");
+    try {
+      await uploadLocalRecording(r, (s) => say(`${fmtBytes(s.bytes)} of ${fmtBytes(r.bytes)}`));
+      say("done");
+      onUploaded?.();
+    } catch (e) { say({ error: e.message }); }
   };
   const remove = async (r) => {
     const ok = await ask("Make sure you've downloaded it first. This can't be undone.", { title: "Delete this recording from this computer?", confirmLabel: "Delete", danger: true });
@@ -75,10 +85,16 @@ export function SavedRecordings({ appId, info, refreshKey, title = "Recordings o
               {r.kind === "backup" ? "Backup copy · " : ""}{fmtDuration(r.durationMs)} · {fmtBytes(r.bytes)}
               {!r.finished && " · ⚠ unfinished (saved up to the moment it stopped)"}
             </span>
+            {sending[r.id]?.error && <span className="cr-saved-error">{sending[r.id].error}</span>}
           </div>
           <div className="cr-saved-actions">
             <button className="cx-btn" onClick={() => watch(r)} disabled={busy === r.id}>▶ Watch</button>
             <button className="cx-btn primary" onClick={() => download(r)} disabled={busy === r.id}>{busy === r.id ? "Preparing…" : "Download"}</button>
+            {drive && (
+              <button className="cx-btn" onClick={() => toDrive(r)} disabled={typeof sending[r.id] === "string"}>
+                {sending[r.id] === "done" ? "✓ In Drive" : typeof sending[r.id] === "string" ? `☁ ${sending[r.id]}` : "Save to Drive"}
+              </button>
+            )}
             <button className="cx-btn" onClick={() => remove(r)}>Delete</button>
           </div>
         </div>
@@ -88,30 +104,33 @@ export function SavedRecordings({ appId, info, refreshKey, title = "Recordings o
 }
 
 /* ---------------- copies in cloud storage (hosts) ---------------- */
-export function CloudRecordings({ appId }) {
+export function CloudRecordings({ appId, refreshKey, onDrive }) {
   const [data, setData] = useState(null); // { recordings, cloud } or { error }
   const [busy, setBusy] = useState("");
   const [confirmDialog, ask] = useConfirm();
   const [playing, setPlaying] = useState(null);
   const load = useCallback(
-    () => listCloudRecordings(appId).then(setData).catch((e) => setData({ error: e.message || "Couldn't load the recordings" })),
-    [appId]
+    () => listCloudRecordings(appId).then((d) => { setData(d); onDrive?.(Boolean(d.drive?.connected)); }).catch((e) => setData({ error: e.message || "Couldn't load the recordings" })),
+    [appId, onDrive]
   );
   useEffect(() => {
     load();
     const t = setInterval(load, 15000); // uploads in progress grow while a call is running
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, refreshKey]);
 
-  if (!data) return <div className="cr-saved"><h3>In cloud storage</h3><p className="admin-muted">Loading…</p></div>;
-  if (data.error) return <div className="cr-saved"><h3>In cloud storage</h3><p className="admin-error">{data.error}</p></div>;
+  if (!data) return <div className="cr-saved"><h3>Saved online</h3><p className="admin-muted">Loading…</p></div>;
+  if (data.error) return <div className="cr-saved"><h3>Saved online</h3><p className="admin-error">{data.error}</p></div>;
 
+  const drive = data.drive;
   const finish = async (r) => {
     setBusy(r.id);
     try { await completeCloudRecording(r.id, 0); await load(); } finally { setBusy(""); }
   };
   const remove = async (r) => {
-    const ok = await ask("It will be removed from cloud storage for all hosts. This can't be undone.", { title: "Delete this recording?", confirmLabel: "Delete", danger: true });
+    const ok = await ask(r.storage === "drive"
+      ? "It moves to the Google Drive bin, where Google keeps it for 30 days."
+      : "It will be removed from cloud storage for all hosts. This can't be undone.", { title: "Delete this recording?", confirmLabel: "Delete", danger: true });
     if (!ok) return;
     setBusy(r.id);
     try { await deleteCloudRecording(r.id); await load(); } finally { setBusy(""); }
@@ -121,8 +140,17 @@ export function CloudRecordings({ appId }) {
     <div className="cr-saved">
       {confirmDialog}
       <Player playing={playing} onClose={() => setPlaying(null)} />
-      <h3>In cloud storage</h3>
-      {!data.cloud && !data.recordings.length && (
+      <h3>{drive?.available ? "In Google Drive" : "In cloud storage"}</h3>
+      {drive?.connected && <p className="admin-muted">✅ Connected to {drive.email}. New recordings are saved there while you record.</p>}
+      {drive?.available && !drive.connected && (
+        <div className="cr-drive">
+          <p>{drive.broken
+            ? "Google Drive was disconnected, so new recordings are kept only on the hosts' computers."
+            : "Connect the show's Google Drive once, and every recording is saved there while you record. Until then, recordings are kept only on the hosts' computers."}</p>
+          <a className="cx-btn primary" href="/api/drive/connect">{drive.broken ? "Connect again" : "Connect Google Drive"}</a>
+        </div>
+      )}
+      {!data.cloud && !drive?.available && !data.recordings.length && (
         <p className="admin-muted">Cloud storage isn't set up, so recordings are kept only on the hosts' computers.</p>
       )}
       {data.cloud && !data.recordings.length && (
@@ -143,7 +171,10 @@ export function CloudRecordings({ appId }) {
               </span>
             </div>
             <div className="cr-saved-actions">
-              {r.status === "complete" && (
+              {r.status === "complete" && r.storage === "drive" && (
+                <a className="cx-btn primary" href={cloudRecordingDownloadUrl(r.id)} target="_blank" rel="noreferrer">Open in Drive</a>
+              )}
+              {r.status === "complete" && r.storage !== "drive" && (
                 <>
                   <button className="cx-btn" onClick={() => setPlaying({ url: cloudRecordingDownloadUrl(r.id), label })}>▶ Watch</button>
                   <a className="cx-btn primary" href={cloudRecordingDownloadUrl(r.id)}>Download</a>

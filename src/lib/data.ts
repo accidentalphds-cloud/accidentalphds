@@ -129,8 +129,10 @@ export interface RecordingDoc {
   application_id: string;
   kind: "main" | "backup";
   mime: string;
-  key: string;
-  upload_id: string;
+  storage?: "r2" | "drive"; // missing = r2 (older recordings)
+  key: string; // R2: file path · Drive: file id, once finished
+  upload_id: string; // R2: upload id · Drive: upload link
+  link?: string | null; // Drive: the page where the file opens
   parts: { PartNumber: number; size: number }[]; // pieces the browser reported; storage is checked when joining
   bytes: number;
   status: "uploading" | "complete" | "failed";

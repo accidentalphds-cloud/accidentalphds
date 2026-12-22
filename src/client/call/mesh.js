@@ -37,6 +37,7 @@ export class Mesh {
     this.onEvent = onEvent;
     this.peers = new Map();
     this.closed = false;
+    this.removed = new Set(); // people a host removed: ignore anything still arriving from them
   }
 
   start() {
@@ -61,12 +62,12 @@ export class Mesh {
   }
 
   async handle(msg) {
-    if (this.closed) return;
+    if (this.closed || this.removed.has(msg.from)) return;
     switch (msg.type) {
       case "hello":
         this.ensurePeer(msg.from, msg.info);
         this.signal.send({ type: "here", to: msg.from, info: this.me });
-        if (!msg.resync) this.onEvent?.({ ...msg, type: "joined" });
+        this.onEvent?.({ ...msg, type: msg.resync ? "resynced" : "joined" });
         break;
       case "resync":
         // our live connection dropped for a moment: say hello again so anyone who joined meanwhile finds us
@@ -193,14 +194,20 @@ export class Mesh {
     }
   }
 
-  removePeer(id) {
+  /** A host removed this person: end the connection to them for good */
+  kick(id) {
+    this.removed.add(id);
+    this.removePeer(id, true);
+  }
+
+  removePeer(id, removed = false) {
     const p = this.peers.get(id);
     if (!p) return;
     clearTimeout(p.failTimer);
     clearTimeout(p.iceTimer);
     try { p.pc.close(); } catch { /* already closed */ }
     this.peers.delete(id);
-    this.onEvent?.({ type: "left", from: id, info: p.info });
+    this.onEvent?.({ type: "left", from: id, info: p.info, removed });
     this.emit();
   }
 

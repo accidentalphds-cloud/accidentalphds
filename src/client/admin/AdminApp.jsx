@@ -100,6 +100,8 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
 
   const [chatWith, setChatWith] = useState("guest"); // "guest" | "hosts"
   const [forward, setForward] = useState(null); // guest message on its way to the hosts chat
+  const [hasDrive, setHasDrive] = useState(false); // Google Drive connected
+  const [uploads, setUploads] = useState(0); // copies sent to Drive from this computer: refresh the list
   const hostUnread = useHostChatUnread(tab === "chat" && chatWith === "hosts");
 
   useEffect(() => {
@@ -289,8 +291,10 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
 
       {tab === "recordings" && (
         <div className="admin-recordings">
-          <CloudRecordings appId={app.id} />
+          <CloudRecordings appId={app.id} refreshKey={uploads} onDrive={setHasDrive} />
           <SavedRecordings
+            drive={hasDrive}
+            onUploaded={() => setUploads((n) => n + 1)}
             appId={app.id}
             info={{ app: { name: app.name } }}
             title="On this computer"
@@ -381,6 +385,21 @@ Recording room: ${window.location.origin}/call/${app.id}`}
 }
 
 /* ---------------- dashboard ---------------- */
+/* what happened when a host came back from connecting Google Drive */
+const DRIVE_RESULTS = {
+  ok: "✅ Google Drive is connected. New recordings will be saved there.",
+  cancelled: "Google Drive wasn't connected: the request was cancelled.",
+  "no-permission": "Google Drive wasn't connected: please tick the box that allows access to Google Drive, then try again.",
+  "wrong-account": "Google Drive wasn't connected: please choose the show's Google account, not another one.",
+  failed: "Google Drive couldn't be connected. Please try again."
+};
+function DriveResult() {
+  const [text, setText] = useState(() => DRIVE_RESULTS[new URLSearchParams(window.location.search).get("drive")] || "");
+  useEffect(() => { if (text) window.history.replaceState(window.history.state, "", "/admin"); }, [text]);
+  if (!text) return null;
+  return <p className="admin-demo admin-demo-bar" role="status">{text} <button className="cx-btn" onClick={() => setText("")}>OK</button></p>;
+}
+
 function Dashboard({ host, onSignOut }) {
   const [confirmDialog, ask] = useConfirm();
   const [apps, setApps] = useState(null);
@@ -459,6 +478,7 @@ function Dashboard({ host, onSignOut }) {
     <div className="admin">
       {confirmDialog}
       <Header base="/" />
+      <DriveResult />
 
       {!backendConfigured && (
         <p className="admin-demo admin-demo-bar">

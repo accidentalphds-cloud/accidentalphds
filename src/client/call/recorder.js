@@ -9,17 +9,17 @@
 
 import { completeCloudRecording, startCloudRecording, uploadRecordingPart } from "../admin/backend.js";
 
-/* ---------------- cloud upload to Cloudflare R2 (through our API) ---------------- */
-const PART_SIZE = 5 * 1024 * 1024; // R2 needs every piece except the last to be exactly the same size
+/* ---------------- cloud upload to Google Drive or Cloudflare R2 (links come from our API) ---------------- */
+const PART_SIZE = 5 * 1024 * 1024; // R2: every piece but the last the same size; Drive: a multiple of 256 KB
 
 /**
- * Uploads the recording to R2 while it's being made: whenever 5 MB has built up, that piece is sent.
+ * Uploads the recording while it's being made: whenever 5 MB has built up, that piece is sent.
  * Pieces go one at a time, in order, with retries. If cloud storage isn't set up (or the network is
  * down for long), recording carries on and the local copy on this computer is still complete.
  */
 export class CloudUploader {
-  constructor({ applicationId, kind, mime, startedAt, onStatus }) {
-    this.meta = { application_id: applicationId, kind, mime, started_at: startedAt };
+  constructor({ applicationId, kind, mime, startedAt, byHand, onStatus }) {
+    this.meta = { application_id: applicationId, kind, mime, started_at: startedAt, by_hand: byHand };
     this.onStatus = onStatus;
     this.pending = [];
     this.pendingBytes = 0;
@@ -40,7 +40,8 @@ export class CloudUploader {
     if (this.state === "off" || this.state === "failed") return;
     this.pending.push(blob);
     this.pendingBytes += blob.size;
-    while (this.pendingBytes >= PART_SIZE) {
+    // ">" not ">=": something is always left for the last piece, which tells Drive the file is complete
+    while (this.pendingBytes > PART_SIZE) {
       const all = new Blob(this.pending);
       const part = all.slice(0, PART_SIZE);
       const rest = all.slice(PART_SIZE);
@@ -52,12 +53,13 @@ export class CloudUploader {
 
   enqueue(blob, isLast) {
     const n = this.nextPart++;
+    const offset = (n - 1) * PART_SIZE;
     this.queue = this.queue.then(async () => {
       await this.ready;
       if (this.state !== "uploading") return;
       for (let attempt = 1; ; attempt++) {
         try {
-          await uploadRecordingPart(this.id, n, blob, isLast);
+          await uploadRecordingPart(this.id, n, blob, isLast, offset, attempt > 1);
           this.uploaded.parts += 1;
           this.uploaded.bytes += blob.size;
           this.report();
@@ -95,6 +97,17 @@ export class CloudUploader {
     }
     this.report();
   }
+}
+
+/** Send a recording kept on this computer to the cloud ("Save to Drive"). onStatus gets { bytes } as it goes. */
+export async function uploadLocalRecording(rec, onStatus) {
+  const up = new CloudUploader({ applicationId: rec.appId, kind: rec.kind, mime: rec.mime, startedAt: rec.startedAt, byHand: true, onStatus });
+  await up.ready;
+  if (up.state === "uploading") {
+    up.push(await recordingBlob(rec.id));
+    await up.finish(rec.durationMs || 0);
+  }
+  if (up.state !== "done") throw new Error(up.error || "The upload didn't finish. Please try again.");
 }
 
 /* ---------------- local storage (IndexedDB) ---------------- */
@@ -181,7 +194,15 @@ const W = 1280;
 const H = 720;
 const GAP = 8;
 
-function layout(n) {
+function layout(n, mode) {
+  if (mode === "spot") return [[0, 0, W, H]];
+  if (mode === "side" && n > 1) {
+    const side = 264;
+    const h = Math.min(side * 9 / 16, (H - GAP * n) / (n - 1));
+    const top = (H - (h * (n - 1) + GAP * (n - 2))) / 2;
+    const big = [GAP, GAP, W - side - GAP * 3, H - GAP * 2];
+    return [big, ...Array.from({ length: n - 1 }, (_, i) => [W - side - GAP, top + i * (h + GAP), side, h])];
+  }
   if (n <= 1) return [[0, 0, W, H]];
   if (n === 2) {
     const w = (W - GAP * 3) / 2;
@@ -274,7 +295,8 @@ function makeTicker(ms, fn) {
 /* ---------------- recorder ---------------- */
 export class CompositeRecorder {
   /**
-   * getTiles(): [{ id, name, role, video: HTMLVideoElement, camOn, screen, speaking }]
+   * getTiles(): { mode: "grid" | "side" | "spot", tiles: [{ id, name, role, video: HTMLVideoElement, camOn, screen, speaking }] }
+   *             (in "side" and "spot" the first tile is the big one)
    * onProgress({ bytes, durationMs }), onError(message)
    */
   constructor({ appId, title, getTiles, kind = "main", onProgress, onError, onCloud }) {
@@ -340,7 +362,7 @@ export class CompositeRecorder {
           store.put({ ...cur, ...meta });
         })
       ).catch((err) => this.onError?.(err.message || String(err)));
-      this.uploader?.push(e.data); // to R2 (5 MB pieces)
+      this.uploader?.push(e.data); // to the cloud (5 MB pieces)
       this.onProgress?.(meta);
     };
     this.rec.start(1000); // a piece every second
@@ -377,9 +399,9 @@ export class CompositeRecorder {
     if (!ctx) return;
     ctx.fillStyle = "#0a0a0f";
     ctx.fillRect(0, 0, W, H);
-    const tiles = this.getTiles();
-    const rects = layout(tiles.length || 1);
-    tiles.forEach((t, i) => drawTile(ctx, t, rects[i], i));
+    const { mode, tiles } = this.getTiles();
+    const rects = layout(tiles.length || 1, mode);
+    rects.forEach((r, i) => tiles[i] && drawTile(ctx, tiles[i], r, i));
     ctx.font = "600 16px system-ui, sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.55)";
     ctx.textAlign = "right";

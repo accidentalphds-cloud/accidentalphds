@@ -1,5 +1,6 @@
 import { ApiError, forbidden, notFound, readJson, requireHost, route } from "@/lib/api";
 import { col, nowIso, type RecordingDoc } from "@/lib/data";
+import { driveUploadState } from "@/lib/drive";
 import { partUploadUrl } from "@/lib/r2";
 import { partReportSchema } from "@/lib/validation";
 import type { SessionUser } from "@/lib/auth";
@@ -26,6 +27,11 @@ async function load(req: Request, ctx: Ctx): Promise<{ user: SessionUser; rec: R
 
 export const POST = route<Ctx>(async (req, ctx) => {
   const { rec, partNumber } = await load(req, ctx);
+  if (rec.storage === "drive") {
+    // after a failed try the browser asks how much arrived, to carry on from exactly there
+    const state = new URL(req.url).searchParams.has("check") ? await driveUploadState(rec.upload_id) : null;
+    return Response.json({ url: rec.upload_id, drive: true, received: state && !state.file ? state.received : null, finished: Boolean(state?.file) });
+  }
   return Response.json({ url: await partUploadUrl(rec.key, rec.upload_id, partNumber) });
 });
 

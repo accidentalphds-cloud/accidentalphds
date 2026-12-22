@@ -319,16 +319,34 @@ export async function sendSignal(appId, msg) {
   await api(`/api/call/${encodeURIComponent(appId)}/signal`, { method: "POST", body: msg, keepalive: msg.type === "bye" });
 }
 
-/* ---------------- cloud recordings (Cloudflare R2) ---------------- */
-export async function startCloudRecording({ application_id, kind, mime, started_at }) {
-  const { recording } = await api("/api/recordings", { method: "POST", body: { application_id, kind, mime, started_at } });
+/* ---------------- cloud recordings (Google Drive or Cloudflare R2) ---------------- */
+export async function startCloudRecording({ application_id, kind, mime, started_at, by_hand }) {
+  const { recording } = await api("/api/recordings", { method: "POST", body: { application_id, kind, mime, started_at, by_hand } });
   return recording;
 }
 
-/** One recording piece: get a signed link, send the bytes straight to storage, then tell the server it arrived */
-export async function uploadRecordingPart(recordingId, partNumber, blob, isLast) {
+/** One recording piece: get a link, send the bytes straight to storage, then tell the server it arrived.
+    offset = where in the file this piece starts; retry = an earlier try failed */
+export async function uploadRecordingPart(recordingId, partNumber, blob, isLast, offset, retry) {
   const path = `/api/recordings/${recordingId}/parts/${partNumber}`;
-  const { url } = await api(path, { method: "POST", body: {} });
+  const { url, drive, received, finished } = await api(`${path}${retry ? "?check=1" : ""}`, { method: "POST", body: {} });
+  if (drive) {
+    const end = offset + blob.size;
+    const from = received ?? offset; // part of it may have arrived before the connection broke
+    if (from < offset) throw new Error("an earlier piece is missing in Google Drive");
+    if (!finished && from < end) {
+      const res = await fetch(url, {
+        method: "PUT",
+        headers: { "Content-Range": `bytes ${from}-${end - 1}/${isLast ? end : "*"}` },
+        body: blob.slice(from - offset)
+      });
+      // 308 = "got it, send the next piece"; 200/201 = the whole file is there
+      if (!res.ok && res.status !== 308) throw Object.assign(new Error(`Google Drive refused the piece (${res.status})`), { status: res.status });
+      const last = /-(\d+)$/.exec(res.headers.get("range") || "")?.[1];
+      if (res.status === 308 && last && Number(last) + 1 < end) throw new Error("Google Drive took only part of the piece");
+    }
+    return api(path, { method: "PUT", body: { size: blob.size, last: !!isLast } });
+  }
   const res = await fetch(url, { method: "PUT", body: blob });
   if (!res.ok) throw Object.assign(new Error(`storage refused the piece (${res.status})`), { status: res.status });
   return api(path, { method: "PUT", body: { size: blob.size, last: !!isLast } });

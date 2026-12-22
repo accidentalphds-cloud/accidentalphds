@@ -99,6 +99,19 @@ Open http://localhost:3000. The seed prints the development logins:
 
 The "Continue with Google" buttons appear only when both are set. Someone who signed up with a password can later use Google with the same email address.
 
+## Recordings in Google Drive
+
+When Google Drive is connected, new recordings go there instead of R2. It uses the same Google client as the login:
+
+1. In Google Cloud Console, enable the **Google Drive API** for the project.
+2. On the OAuth client, add the authorised redirect URI `<BETTER_AUTH_URL>/api/drive/callback`.
+3. Keep the OAuth app **In production** (in *Testing*, Google ends the connection after 7 days).
+4. In the admin page, open a guest's Recordings tab and click **Connect Google Drive**. Only a Google account listed in `HOST_EMAILS` is accepted.
+
+- The site asks only for `drive.file`: it can see and change only files it created. Google's key is stored encrypted (with `BETTER_AUTH_SECRET`; changing that secret means connecting again).
+- Only the main recording uploads by itself (about 1.2 GB per hour). Backup copies stay on the hosts' computers; **Save to Drive** sends one when needed.
+- Delete moves the file to the Drive bin, where Google keeps it for 30 days.
+
 ## Recordings and Cloudflare R2
 
 - **While a call runs:**

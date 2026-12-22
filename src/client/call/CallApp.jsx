@@ -9,6 +9,8 @@ import { fakeStream, getMedia, listDevices, mediaErrorText, stopStream, watchLev
 import { openSignal } from "./signal.js";
 import useConfirm from "../components/useConfirm.jsx";
 import { Mesh } from "./mesh.js";
+import { LAYOUTS, NO_VIEW, arrange, cleanView, dropOn, isNewer } from "./view.js";
+import usePanelDrag from "./usePanelDrag.js";
 import { SavedRecordings, fileName } from "./SavedRecordings.jsx";
 import {
   CompositeRecorder, downloadBlob, fmtBytes, fmtDuration
@@ -35,7 +37,14 @@ function Ico({ name }) {
     stop: "M7 7h10v10H7z",
     list: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
     chat: "M4 5h16v11H8l-4 4z",
+    move: "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3",
+    dock: "M4 5h16v14H4zM14.5 5v14",
     leave: "M10 14.5c3 1.2 6.5 1.2 9.5-.2l1.2-2.6c-5.5-3.3-12.7-3.3-18.2 0l1.2 2.6c1.4.6 3 1 4.6 1.1z",
+    pin: "M9 3h6l-1 6 4 4H6l4-4-1-6zM12 13v8",
+    remove: "M15 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM17 8l4 4M21 8l-4 4",
+    grid: "M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z",
+    side: "M3 5h12v14H3zM17 5h4v4h-4zM17 10h4v4h-4zM17 15h4v4h-4z",
+    spot: "M3 5h18v14H3zM12 12a2 2 0 100-4 2 2 0 000 4zM8 16a4 4 0 018 0",
     users: "M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 19v-1a4 4 0 00-3-3.9M15.5 3.1a3.5 3.5 0 010 6.8"
   };
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={P[name]} fill={name === "rec" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -51,7 +60,7 @@ function Video({ stream, muted, mirror }) {
   return <video ref={ref} autoPlay playsInline muted={muted} className={mirror ? "mirror" : ""} />;
 }
 
-function Tile({ id, info, stream, isMe, speaking, connection, registerVideo }) {
+function Tile({ id, info, stream, isMe, speaking, connection, registerVideo, className = "", style, pinned, onPin, onRemove, drag }) {
   const hasVideo = stream?.getVideoTracks().some((t) => t.readyState === "live");
   const camOn = info.cam && hasVideo;
   const photo = info.role === "host" ? hostPhoto(info.name) : null;
@@ -64,7 +73,7 @@ function Tile({ id, info, stream, isMe, speaking, connection, registerVideo }) {
     return () => registerVideo(id, null);
   }, [stream, id, registerVideo]);
   return (
-    <div className={`cr-tile ${speaking ? "speaking" : ""} ${camOn ? "" : "no-cam"} ${isMe ? "me" : ""} ${info.screen ? "screen" : ""}`}>
+    <div className={`cr-tile ${speaking ? "speaking" : ""} ${camOn ? "" : "no-cam"} ${isMe ? "me" : ""} ${info.screen ? "screen" : ""} ${className}`} style={style} data-person={id} {...drag}>
       <video ref={ref} autoPlay playsInline muted={isMe} className={isMe && !info.screen && !info.test ? "mirror" : ""} style={{ opacity: camOn ? 1 : 0 }} />
       {!camOn && (
         <div className="cr-tile-avatar">
@@ -75,6 +84,20 @@ function Tile({ id, info, stream, isMe, speaking, connection, registerVideo }) {
         {!info.mic && <span className="cr-muted" title="Muted"><Ico name="micOff" /></span>}
         <span>{isMe ? `${info.name} (you)` : info.name}</span>
       </div>
+      {(onPin || onRemove) && (
+        <div className="cr-tile-actions">
+          {onPin && (
+            <button type="button" className={pinned ? "on" : ""} aria-pressed={pinned} onClick={onPin} title={pinned ? "Unpin" : "Pin (show big)"} aria-label={`${pinned ? "Unpin" : "Pin"} ${info.name}`}>
+              <Ico name="pin" />
+            </button>
+          )}
+          {onRemove && (
+            <button type="button" className="danger" onClick={onRemove} title="Remove from the call" aria-label={`Remove ${info.name} from the call`}>
+              <Ico name="remove" />
+            </button>
+          )}
+        </div>
+      )}
       {info.screen && <span className="cr-tile-tag">Sharing screen</span>}
       {!isMe && connection && connection !== "connected" && (
         <span className="cr-tile-tag warn">{connection === "new" || connection === "connecting" ? "Connecting…" : "Reconnecting…"}</span>
@@ -319,6 +342,37 @@ function QuestionsPanel({ appId, role, asked, onToggle }) {
   );
 }
 
+/* ---------------- layout menu ---------------- */
+function LayoutMenu({ mode, isHost, onPick }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <div className="cr-layout" ref={ref}>
+      <button type="button" className="cr-layout-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Change layout" title="Change layout">
+        <Ico name={mode} /><span>Layout</span>
+      </button>
+      {open && (
+        <div className="cr-layout-menu" role="group" aria-label="Layout">
+          {LAYOUTS.map((l) => (
+            <button type="button" key={l.id} className={mode === l.id ? "active" : ""} aria-pressed={mode === l.id} onClick={() => { onPick(l.id); setOpen(false); }}>
+              <Ico name={l.id} />{l.label}
+            </button>
+          ))}
+          <p>{isHost ? "Changes for everyone, and in the recording. Drag a video onto another to swap them." : "Changes only on your screen."}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------------- the call ---------------- */
 function Room({ info, initial, onLeave }) {
   const [myId] = useState(newId);
@@ -327,6 +381,7 @@ function Room({ info, initial, onLeave }) {
   const [peers, setPeers] = useState([]);
   const [speaking, setSpeaking] = useState({});
   const [panel, setPanel] = useState(window.innerWidth > 900 ? "questions" : null);
+  const { floating, dock, panelProps, onMoveKey } = usePanelDrag(!!panel);
   const [rec, setRec] = useState({ on: false, startedAt: 0, by: "" });
   const [recInfo, setRecInfo] = useState(null); // my recorder progress
   const [cloud, setCloud] = useState(null); // upload to cloud storage (R2)
@@ -335,17 +390,25 @@ function Room({ info, initial, onLeave }) {
     try { return JSON.parse(localStorage.getItem(`aphds-asked-${info.app.id}`)) || []; } catch { return []; }
   });
   const [notice, setNotice] = useState("");
+  const [leaving, setLeaving] = useState(false); // hung up, finishing the recording
   const [error, setError] = useState("");
   const [knocks, setKnocks] = useState({}); // guests in the waiting room: { lobbyId: { name, at } }
   const [confirmDialog, ask] = useConfirm();
+  const isHost = me.role === "host";
+  const [view, setView] = useState(NO_VIEW); // the hosts' arrangement, shared with everyone
+  const [ownView, setOwnView] = useState(null); // a guest's own { layout, pin }, only on their screen
+  const [talking, setTalking] = useState(null); // shown big when nobody is pinned
+  const [drag, setDrag] = useState(null); // { id, over } while a host drags a video
 
   const meshRef = useRef(null);
   const recorderRef = useRef(null);
+  const finishing = useRef(null); // stopped, still being saved or uploaded
+  const exitRef = useRef(null); // leaves the call (used when a host removes you)
   const results = useRef([]);
   const videos = useRef(new Map());
   const cameraTrack = useRef(initial.stream.getVideoTracks()[0] || null);
   const stateRef = useRef({});
-  stateRef.current = { me, peers, speaking, rec, asked, localStream };
+  stateRef.current = { me, peers, speaking, rec, asked, localStream, view, talking };
 
   const registerVideo = useCallback((id, el) => {
     if (el) videos.current.set(id, el);
@@ -357,12 +420,13 @@ function Room({ info, initial, onLeave }) {
   /* ----- recording (every host records in parallel) ----- */
   const getTiles = useCallback(() => {
     const s = stateRef.current;
-    const all = [{ id: s.me.id, info: s.me, stream: s.localStream }, ...s.peers];
-    return all.map((p) => ({
+    const { mode, list } = arrange([{ id: s.me.id, info: s.me, stream: s.localStream, isMe: true }, ...s.peers], s.view, s.talking);
+    const tiles = list.map((p) => ({
       id: p.id, name: p.info.name, role: p.info.role, screen: p.info.screen,
       video: videos.current.get(p.id), camOn: p.info.cam && p.stream?.getVideoTracks().some((t) => t.readyState === "live"),
       speaking: !!s.speaking[p.id]
     }));
+    return { mode, tiles };
   }, []);
 
   const startMyRecorder = useCallback(async (kind) => {
@@ -387,30 +451,51 @@ function Room({ info, initial, onLeave }) {
     }
   }, [info.app.id, info.app.name, getTiles]);
 
-  const stopMyRecorder = useCallback(async () => {
+  /** Resolves once every stopped recording is fully saved (and uploaded), including one stopped a moment ago */
+  const stopMyRecorder = useCallback(() => {
     const r = recorderRef.current;
-    if (!r) return;
+    if (!r) return finishing.current;
     recorderRef.current = null;
-    try {
-      const res = await r.stop();
-      if (res) results.current.push({ ...res, startedAt: r.startedAt, kind: r.kind, durationMs: r.elapsedMs });
-    } catch (e) {
-      setError(`Couldn't finish the recording: ${e.message}. It is still saved on this computer.`);
-    }
-    setRecInfo(null);
+    const finish = async () => {
+      try {
+        const res = await r.stop();
+        if (res) results.current.push({ ...res, startedAt: r.startedAt, kind: r.kind, durationMs: r.elapsedMs });
+      } catch (e) {
+        setError(`Couldn't finish the recording: ${e.message}. It is still saved on this computer.`);
+      }
+      if (!recorderRef.current) setRecInfo(null);
+    };
+    const all = Promise.all([finishing.current, finish()]).then(() => { if (finishing.current === all) finishing.current = null; });
+    finishing.current = all;
+    return all;
   }, []);
 
   /* ----- events from others ----- */
   const onEvent = useCallback((m) => {
     const s = stateRef.current;
+    // someone (re)joined: tell them how the hosts have arranged the videos
+    const sendView = (to) => { if (s.me.role === "host" && s.view.rev) meshRef.current?.broadcast({ type: "view", to, view: s.view }); };
     switch (m.type) {
       case "joined":
         flash(`${m.info?.name || "Someone"} joined`);
         if (s.rec.on) meshRef.current?.broadcast({ type: "rec", to: m.from, on: true, startedAt: s.rec.startedAt, by: s.rec.by });
         if (s.asked.length) meshRef.current?.broadcast({ type: "q", to: m.from, asked: s.asked });
+        sendView(m.from);
+        break;
+      case "resynced":
+        sendView(m.from);
         break;
       case "left":
-        flash(`${m.info?.name || "Someone"} left`);
+        flash(`${m.info?.name || "Someone"} ${m.removed ? "was removed from the call" : "left"}`);
+        break;
+      case "view": {
+        const next = cleanView(m.view);
+        if (isNewer(next, s.view)) { setView(next); setOwnView(null); }
+        break;
+      }
+      case "remove":
+        if (m.target === s.me.id) exitRef.current?.(true);
+        else meshRef.current?.kick(m.target);
         break;
       case "who":
         meshRef.current?.broadcast({ type: "present", to: m.from, info: s.me });
@@ -443,6 +528,15 @@ function Room({ info, initial, onLeave }) {
     }), 3000);
     return () => clearInterval(t);
   }, [me.role]);
+
+  // nobody pinned: the big video follows whoever talks, but not every short "mm-hm"
+  useEffect(() => {
+    if (speaking[talking]) return;
+    const next = Object.keys(speaking).find((id) => speaking[id]);
+    if (!next || next === talking) return;
+    const t = setTimeout(() => setTalking(next), 700);
+    return () => clearTimeout(t);
+  }, [speaking, talking]);
 
   const answerKnock = (guestId, admit) => {
     meshRef.current?.broadcast({ type: admit ? "admit" : "deny", guest: guestId });
@@ -504,7 +598,7 @@ function Room({ info, initial, onLeave }) {
 
   // don't lose a recording by closing the tab by accident
   useEffect(() => {
-    const warn = (e) => { if (recorderRef.current) { e.preventDefault(); e.returnValue = ""; } };
+    const warn = (e) => { if (recorderRef.current || finishing.current) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
@@ -601,27 +695,108 @@ function Room({ info, initial, onLeave }) {
     meshRef.current?.broadcast({ type: "q", asked: next });
   };
 
+  /* ----- arranging the videos ----- */
+  const changeView = (patch) => {
+    if (!isHost) return setOwnView((v) => ({ layout: view.layout, pin: view.pin, ...v, ...patch }));
+    const cur = stateRef.current.view;
+    const next = { ...cur, ...patch, rev: cur.rev + 1, by: myId };
+    setView(next);
+    meshRef.current?.broadcast({ type: "view", view: next });
+  };
+  const pickLayout = (layout) => changeView(layout === "grid" ? { layout, pin: null } : { layout });
+
+  const removePerson = async (p) => {
+    const guest = p.info.role === "guest";
+    const ok = await ask(
+      guest ? "They go back to the waiting room and can't return until a host lets them in." : "Their call ends now. As a host they can join again. If they are recording, their copy is saved.",
+      { title: `Remove ${p.info.name} from the call?`, confirmLabel: "Remove", danger: true }
+    );
+    if (!ok) return;
+    meshRef.current?.broadcast({ type: "remove", target: p.id, guest });
+    meshRef.current?.kick(p.id);
+  };
+
+  /* hosts drag one video onto another to swap them (mouse or finger) */
+  const dragRef = useRef(null);
+  const endDrag = () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (d?.el) d.el.style.translate = "";
+    setDrag(null);
+    return d;
+  };
+  const dragHandlers = (id) => ({
+    onPointerDown: (e) => {
+      if (e.button || !e.isPrimary || e.target.closest("button")) return;
+      dragRef.current = { id, el: e.currentTarget, x: e.clientX, y: e.clientY, moving: false, over: null };
+    },
+    onPointerMove: (e) => {
+      const d = dragRef.current;
+      if (!d || d.id !== id) return;
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      if (!d.moving) {
+        if (Math.hypot(dx, dy) < 8) return;
+        d.moving = true;
+        try { d.el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+        setDrag({ id, over: null });
+      }
+      d.el.style.translate = `${dx}px ${dy}px`;
+      const over = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest("[data-person]")?.dataset.person).find((x) => x && x !== id) || null;
+      if (over !== d.over) { d.over = over; setDrag({ id, over }); }
+    },
+    onPointerUp: () => {
+      const d = endDrag();
+      if (d?.moving && d.over && shown.list.some((p) => p.id === d.over)) changeView(dropOn(shown, d.id, d.over));
+    },
+    onPointerCancel: endDrag
+  });
+
+  const exit = async (removed = false) => {
+    if (leaving) return;
+    // hang up first: finishing the recording (and its upload) can take a while
+    setLeaving(true);
+    meshRef.current?.close();
+    setPeers([]);
+    setKnocks({});
+    await stopMyRecorder();
+    stopStream(stateRef.current.localStream);
+    stopStream(initial.stream);
+    onLeave(results.current, removed);
+  };
+  useEffect(() => { exitRef.current = exit; });
+
   const leave = async () => {
     if (recorderRef.current) {
       const ok = await ask("Your copy of the recording will stop here. Everything up to now is saved and you can download it on the next screen.", { title: "You're still recording", confirmLabel: "Leave call", danger: true });
       if (!ok) return;
     }
-    await stopMyRecorder();
-    meshRef.current?.close();
-    stopStream(stateRef.current.localStream);
-    stopStream(initial.stream);
-    onLeave(results.current);
+    await exit();
   };
 
   /* ----- render ----- */
   const all = [{ id: myId, info: me, stream: localStream, isMe: true }, ...peers];
   const count = all.length;
+  const shown = arrange(all, ownView ? { ...view, ...ownView } : view, talking);
+  const slot = Object.fromEntries(shown.list.map((p, i) => [p.id, i]));
+  const canDrag = isHost && count > 1 && shown.mode !== "spot";
   // re-rendered every second by the recording clock, so reading the time here is intended
   // eslint-disable-next-line react-hooks/purity
   const elapsed = rec.on && rec.startedAt ? Date.now() - rec.startedAt : 0;
 
+  if (leaving) {
+    return (
+      <div className="cr-end">
+        <div className="cr-end-card" role="status">
+          <h1>You've left the call</h1>
+          <p className="admin-muted">{recInfo ? "Finishing your recording… Please keep this page open for a moment." : "One moment…"}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={`cr-room ${panel ? "with-panel" : ""}`}>
+    <div className={`cr-room ${panel && !floating ? "with-panel" : ""}`}>
       {confirmDialog}
       <header className="cr-top">
         <div className="cr-top-left">
@@ -634,7 +809,7 @@ function Room({ info, initial, onLeave }) {
         <div className="cr-top-right">
           {rec.on && <span className="cr-rec"><i />Rec {fmtDuration(elapsed)}</span>}
           {recInfo && <span className="cr-saving" title="Saved to this computer as you go">💾 {fmtBytes(recInfo.bytes)} saved{recInfo.kind === "backup" ? " (backup)" : ""}</span>}
-          {cloud && (recInfo || cloud.state === "failed") && (
+          {cloud && (recInfo || cloud.state === "failed") && !(cloud.state === "off" && recInfo?.kind === "backup") && (
             <span className={`cr-cloud s-${cloud.state}`} title={cloud.error || "Uploaded to cloud storage as you go"}>
               {cloud.state === "uploading" || cloud.state === "done"
                 ? `☁ ${cloud.bytes ? fmtBytes(cloud.bytes) : "0 MB"} uploaded`
@@ -642,6 +817,7 @@ function Room({ info, initial, onLeave }) {
                 : cloud.state === "off" ? "☁ cloud off" : "☁ upload paused"}
             </span>
           )}
+          {count > 1 && <LayoutMenu mode={shown.mode} isHost={isHost} onPick={pickLayout} />}
           <span className="cr-count"><Ico name="users" />{count}</span>
         </div>
       </header>
@@ -660,7 +836,11 @@ function Room({ info, initial, onLeave }) {
       {error && <div className="cr-error">{error} <button onClick={() => setError("")} aria-label="Dismiss">✕</button></div>}
 
       <div className="cr-stage">
-        <div className={`cr-grid n${Math.min(count, 6)}`}>
+        {/* videos keep their place in the page and move with CSS only, so they never restart */}
+        <div
+          className={`cr-grid ${shown.mode === "grid" ? `n${Math.min(count, 6)}` : shown.mode} ${view.order.length ? "arranged" : ""} ${canDrag ? "can-drag" : ""}`}
+          style={{ "--others": Math.max(count - 1, 1) }}
+        >
           {all.map((p) => (
             <Tile
               key={p.id}
@@ -671,6 +851,12 @@ function Room({ info, initial, onLeave }) {
               speaking={!!speaking[p.id]}
               connection={p.connection}
               registerVideo={registerVideo}
+              className={`${shown.mainId === p.id ? "main" : ""} ${drag?.id === p.id ? "dragging" : ""} ${drag?.over === p.id ? "drop" : ""}`}
+              style={{ order: slot[p.id], "--slot": slot[p.id] }}
+              pinned={shown.pinned === p.id}
+              onPin={count > 1 ? () => changeView({ pin: shown.pinned === p.id ? null : p.id }) : undefined}
+              onRemove={isHost && !p.isMe ? () => removePerson(p) : undefined}
+              drag={canDrag ? dragHandlers(p.id) : undefined}
             />
           ))}
           {count === 1 && (
@@ -682,10 +868,14 @@ function Room({ info, initial, onLeave }) {
         </div>
 
         {panel && (
-          <aside className="cr-panel">
-            <div className="cr-panel-tabs">
+          <aside className={`cr-panel ${floating ? "floating" : ""}`} {...panelProps}>
+            <div className="cr-panel-tabs" title="Drag to move">
               <button className={panel === "questions" ? "active" : ""} onClick={() => setPanel("questions")}>Questions</button>
               <button className={panel === "chat" ? "active" : ""} onClick={() => setPanel("chat")}>Chat</button>
+              <span className="cr-panel-tools">
+                <button onKeyDown={onMoveKey} aria-label="Move panel: drag it, or use the arrow keys" title="Drag to move"><Ico name="move" /></button>
+                {floating && <button onClick={dock} aria-label="Put the panel back at the side" title="Put it back"><Ico name="dock" /></button>}
+              </span>
               <button className="cr-panel-close" onClick={() => setPanel(null)} aria-label="Close panel">✕</button>
             </div>
             <div className="cr-panel-body">
@@ -722,12 +912,12 @@ function Room({ info, initial, onLeave }) {
 }
 
 /* ---------------- after the call ---------------- */
-function EndScreen({ info, results, onRejoin }) {
+function EndScreen({ info, results, removed, onRejoin }) {
   const back = info.me.role === "host" ? "/admin" : "/account";
   return (
     <div className="cr-end">
       <div className="cr-end-card">
-        <h1>You left the call</h1>
+        <h1>{removed ? "A host removed you from the call" : "You left the call"}</h1>
         {results.length > 0 ? (
           <>
             <p className="admin-muted">Your recording is saved on this computer. Download it now:</p>
@@ -746,7 +936,7 @@ function EndScreen({ info, results, onRejoin }) {
         )}
         {info.me.role === "host" && <SavedRecordings appId={info.app.id} info={info} title="All recordings of this episode on this computer" />}
         <div className="cr-end-actions">
-          <button className="btn btn-ghost" onClick={onRejoin}>Rejoin the call</button>
+          <button className="btn btn-ghost" onClick={onRejoin}>{removed && info.me.role === "guest" ? "Ask to join again" : "Rejoin the call"}</button>
           <a className="btn btn-primary" href={back}>{info.me.role === "host" ? "Back to admin" : "Back to my profile"}</a>
         </div>
       </div>
@@ -761,6 +951,7 @@ export default function CallApp({ appId }) {
   const [phase, setPhase] = useState("lobby");
   const [joinWith, setJoinWith] = useState(null);
   const [results, setResults] = useState([]);
+  const [removed, setRemoved] = useState(false);
 
   useEffect(() => {
     document.title = "Recording room | The Accidental PhDs";
@@ -780,6 +971,11 @@ export default function CallApp({ appId }) {
 
   // once in, a guest stays let in for this visit (rejoining after leaving doesn't mean waiting again)
   if (phase === "lobby") return <Lobby info={info} onJoin={(j) => { setJoinWith(j); setInfo((i) => ({ ...i, admitted: true })); setPhase("room"); }} />;
-  if (phase === "room") return <Room info={info} initial={joinWith} onLeave={(r) => { setResults(r); setPhase("ended"); }} />;
-  return <EndScreen info={info} results={results} onRejoin={() => setPhase("lobby")} />;
+  if (phase === "room") return <Room info={info} initial={joinWith} onLeave={(r, wasRemoved) => {
+    setResults(r);
+    setRemoved(wasRemoved);
+    if (wasRemoved) setInfo((i) => ({ ...i, admitted: i.me.role === "host" })); // a removed guest waits again
+    setPhase("ended");
+  }} />;
+  return <EndScreen info={info} results={results} removed={removed} onRejoin={() => setPhase("lobby")} />;
 }
