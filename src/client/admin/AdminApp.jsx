@@ -482,7 +482,13 @@ function Dashboard({ host, onSignOut }) {
                     <span className="admin-group">{groupLabel[groupOf(a.status)]}</span>
                   </span>
                   <span className="admin-row-sub">{[a.role, a.institution].filter(Boolean).join(" · ") || a.email}</span>
-                  <span className="admin-row-meta">Applied {fmtDate(a.created_at)}</span>
+                  {groupOf(a.status) !== "invited" ? (
+                    <span className="admin-row-meta">Applied {fmtDate(a.created_at)}</span>
+                  ) : a.recording_at ? (
+                    <span className="admin-row-meta admin-row-rec">🎙 Recording: {fmtDateTime(a.recording_at)}</span>
+                  ) : (
+                    <span className="admin-row-meta">🎙 Recording date not confirmed yet</span>
+                  )}
                   {a.topic && <span className="admin-row-topic"><b>Topic:</b> {a.topic}</span>}
                   {a.unread > 0 && (
                     <span className="admin-row-new">💬 {a.unread} new {a.unread === 1 ? "message" : "messages"}</span>

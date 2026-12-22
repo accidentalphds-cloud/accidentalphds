@@ -1495,3 +1495,4 @@ button.cx-quote { cursor: pointer; }
   font-size: 0.9rem; font-weight: 600; background: #222435; border: 1px solid var(--line-strong); border-radius: 999px; box-shadow: 0 14px 40px rgba(0,0,0,.55);
 }
 .update-later { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.admin-row-rec { color: var(--text); font-weight: 600; }
