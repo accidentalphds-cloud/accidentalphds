@@ -2,14 +2,16 @@ import { useRef, useState } from "react";
 import { readCvFile } from "../cv/readCvFile.js";
 import { parseCv } from "../cv/parseCv.js";
 import CvPreview from "./CvPreview.jsx";
+import CvFile from "./CvFile.jsx";
 
 /*
   CV upload for the guest form.
   The file is read in the visitor's browser. onParsed(details, file): the form keeps the file and
   sends it to the hosts only when the guest submits.
+  file: the one just chosen; savedFile: { url, info, stamp } of the one already in the application.
   editing: the application was already sent; saved: the CV shown is the one already in it.
 */
-export default function CvUpload({ cv, onParsed, onRemove, editing = false, saved = false }) {
+export default function CvUpload({ cv, file = null, savedFile = null, onParsed, onRemove, editing = false, saved = false }) {
   const inputRef = useRef(null);
   const [status, setStatus] = useState("idle"); // idle | reading | error
   const [error, setError] = useState("");
@@ -64,7 +66,7 @@ export default function CvUpload({ cv, onParsed, onRemove, editing = false, save
           <span className="cv-drop-title">
             {status === "reading" ? `Reading ${fileName}…` : editing ? "Upload your CV" : "Upload your CV to fill this in faster"}
           </span>
-          <span className="cv-drop-hint">PDF or Word (.docx), up to 10 MB · drag and drop or click to choose</span>
+          <span className="cv-drop-hint">PDF or Word (.docx), up to 4 MB · drag and drop or click to choose</span>
         </label>
       )}
 
@@ -74,13 +76,13 @@ export default function CvUpload({ cv, onParsed, onRemove, editing = false, save
         <div className="cv-result">
           <div className="cv-result-bar">
             <div>
-              <strong>{saved ? "✓ Your CV is in your application." : `✓ Your CV has been read${fileName ? ` from ${fileName}` : ""}.`}</strong>
+              <strong>{saved ? "✓ Your CV is in your application." : `✓ ${fileName || "Your CV"} is ready to send.`}</strong>
               <span>
                 {saved ? "To send a newer one, remove this first and then upload the new file." : (
                   <>
                     {editing
-                      ? "Anything still empty in the form below was filled in from it, so please check it. The hosts get your CV when you save your changes."
-                      : "We've filled in the form below from it, so please check it. Your CV is sent to the hosts only when you submit your application."}
+                      ? "The hosts get this file when you save your changes. Anything still empty in the form below was filled in from it if we could, so please check it."
+                      : "The hosts get this file when you submit your application. We filled in the form below from it where we could, so please check it."}
                   </>
                 )}
               </span>
@@ -98,7 +100,7 @@ export default function CvUpload({ cv, onParsed, onRemove, editing = false, save
               </button>
             </div>
           </div>
-          {open && <CvPreview cv={cv} />}
+          {open && (file ? <CvFile file={file} /> : savedFile ? <CvFile {...savedFile} /> : <CvPreview cv={cv} />)}
         </div>
       )}
     </div>

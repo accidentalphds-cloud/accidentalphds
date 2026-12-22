@@ -4,7 +4,7 @@ import { cvToText, formFieldsFromCv } from "../cv/parseCv.js";
 import CvUpload from "./CvUpload.jsx";
 import AuthForm from "../account/AuthForm.jsx";
 import useUser from "../chat/useUser.js";
-import { editApplication, sendCvFile, getMyProfile, saveApplication, toRecord, updateMyProfile } from "../admin/backend.js";
+import { cvFileUrl, editApplication, sendCvFile, getMyProfile, saveApplication, toRecord, updateMyProfile } from "../admin/backend.js";
 
 const ROLES = [
   "PhD student", "PhD graduate", "Postdoctoral researcher", "Faculty / Professor",
@@ -242,7 +242,7 @@ export function ApplicationForm({ profile, accountEmail, app = null, onSaved, on
             <fieldset>
               <legend>Your CV <small>(optional)</small></legend>
               {app?.cv_text && !savedCv && !cv && <p className="admin-muted">Your CV details are already in your application. Uploading a file here replaces them.</p>}
-              <CvUpload cv={cv} onParsed={applyCv} onRemove={removeCv} editing={!!app} saved={!!savedCv && cv === savedCv} />
+              <CvUpload cv={cv} file={cvFile} savedFile={app?.cv_file ? { url: cvFileUrl(app.id), info: app.cv_file, stamp: app.edited_at } : null} onParsed={applyCv} onRemove={removeCv} editing={!!app} saved={!!savedCv && cv === savedCv} />
               {autoFilled.length > 0 && (
                 <p className="cv-filled-note">
                   Filled in from your CV: {autoFilled.length} field{autoFilled.length > 1 ? "s" : ""}. Fields you had

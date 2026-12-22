@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, Suspense, lazy } from "react";
 import { SITE_CONFIG } from "../data/siteData.js";
 import CvPreview from "../components/CvPreview.jsx";
-import { isOldCv } from "../cv/version.js";
+import CvFile from "../components/CvFile.jsx";
 import ChatThread, { Avatar } from "../chat/ChatThread.jsx";
 import HostChat, { HOST_CHAT_EVENT, useHostChatUnread } from "../chat/HostChat.jsx";
 import GoogleButton from "../components/GoogleButton.jsx";
@@ -96,7 +96,6 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [showRawCv, setShowRawCv] = useState(false);
   const [tab, setTab] = useState(app.unread > 0 ? "chat" : "application");
 
   const [chatWith, setChatWith] = useState("guest"); // "guest" | "hosts"
@@ -111,7 +110,6 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
     setSaved(false);
     setMessage("");
     setSaveError("");
-    setShowRawCv(false);
   }, [app.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a date proposed in the chat, or another host, may change the status while this is open
@@ -378,24 +376,19 @@ Recording room: ${window.location.origin}/call/${app.id}`}
             <h3>CV</h3>
             {app.cv_file && (
               <a className="btn btn-primary btn-xs" href={cvFileUrl(app.id)} target="_blank" rel="noopener" title={app.cv_file.name}>
-                {app.cv_file.type === "application/pdf" ? "Open original CV" : "Download original CV"}
+                {app.cv_file.type === "application/pdf" ? "Open in a new tab" : "Download"}
               </a>
-            )}
-            {app.cv_text && app.cv_json && (
-              <button className="btn btn-ghost btn-xs" onClick={() => setShowRawCv((s) => !s)}>
-                {showRawCv ? "Show formatted" : "Show as plain text"}
-              </button>
             )}
           </div>
           {!app.cv_json && !app.cv_text && <p className="admin-muted">No CV yet. You can ask {app.name.split(" ")[0]} for it in the chat: they can add it in their Application tab.</p>}
-          {app.cv_json && !app.cv_file && !isOldCv(app.cv_json) && (
-            <p className="admin-muted">The original file isn&apos;t stored. {app.name.split(" ")[0]} can add it by uploading the CV again in their Application tab.</p>
+          {app.cv_file && <CvFile url={cvFileUrl(app.id)} info={app.cv_file} stamp={app.edited_at || ""} />}
+          {/* sent before originals were kept: all we have is what was read from it */}
+          {!app.cv_file && (app.cv_json || app.cv_text) && (
+            <>
+              <p className="admin-edited">⚠️ We don&apos;t have {app.name.split(" ")[0]}&apos;s original file, only what was read from it, so parts may look wrong. {app.name.split(" ")[0]} can add it: My profile → Application → Upload my CV again.</p>
+              {app.cv_json ? <CvPreview cv={app.cv_json} /> : <pre className="admin-cv-text">{app.cv_text}</pre>}
+            </>
           )}
-          {isOldCv(app.cv_json) && (
-            <p className="admin-edited">⚠️ This CV was uploaded before we improved the CV reader, so parts may look wrong. {app.name.split(" ")[0]} can fix it: My profile → Application → Upload my CV again.</p>
-          )}
-          {app.cv_json && !showRawCv && <CvPreview cv={app.cv_json} />}
-          {app.cv_text && (showRawCv || !app.cv_json) && <pre className="admin-cv-text">{app.cv_text}</pre>}
         </div>
         </>
       )}

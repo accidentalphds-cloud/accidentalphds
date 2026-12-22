@@ -1,15 +1,15 @@
 /*
-  Read a CV file in the visitor's browser. Nothing is uploaded:
-  the file is read into memory, turned into text lines, and the bytes are dropped.
+  Read a CV file in the visitor's browser, to fill in the form and let hosts search in it.
+  People always see the original file, which is sent separately (sendCvFile in admin/backend.js).
   The PDF/Word readers are loaded only when someone actually picks a file.
 */
-export const MAX_CV_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_CV_BYTES = 4 * 1024 * 1024; // 4 MB: the most the website can store
 
 export class CvReadError extends Error {}
 
 export async function readCvFile(file) {
   const name = file.name.toLowerCase();
-  if (file.size > MAX_CV_BYTES) throw new CvReadError("That file is larger than 10 MB. Please upload a smaller PDF or Word file.");
+  if (file.size > MAX_CV_BYTES) throw new CvReadError("That file is larger than 4 MB. Please upload a smaller PDF or Word file.");
   if (name.endsWith(".doc")) throw new CvReadError("Old .doc files can't be read. Please save your CV as PDF or .docx and try again.");
 
   const isPdf = name.endsWith(".pdf") || file.type === "application/pdf";
@@ -31,11 +31,8 @@ export async function readCvFile(file) {
       result = linesFromDocx(data);
     }
     if (result.lines.join("").replace(/\s/g, "").length < 40) {
-      throw new CvReadError(
-        isPdf
-          ? "We couldn't find any text in this PDF. It may be a scanned image. Please upload a PDF exported from Word/Google Docs, or a .docx file."
-          : "This Word file looks empty."
-      );
+      if (!isPdf) throw new CvReadError("This Word file looks empty.");
+      return { lines: [], links: [], meta: [] }; // a scan: nothing to fill in, but the hosts can still read it
     }
     return result; // { lines, links, meta }
   } catch (err) {
