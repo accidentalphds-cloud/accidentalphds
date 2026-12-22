@@ -24,8 +24,8 @@ export default function CvUpload({ cv, onParsed, onRemove, editing = false, save
     setError("");
     setFileName(file.name);
     try {
-      const { lines, links } = await readCvFile(file);
-      const parsed = parseCv(lines, links);
+      const { lines, links, meta } = await readCvFile(file);
+      const parsed = parseCv(lines, links, meta);
       onParsed(parsed);
       setStatus("idle");
       setOpen(true);

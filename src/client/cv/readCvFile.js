@@ -37,7 +37,7 @@ export async function readCvFile(file) {
           : "This Word file looks empty."
       );
     }
-    return result; // { lines, links }
+    return result; // { lines, links, meta }
   } catch (err) {
     if (err instanceof CvReadError) throw err;
     throw new CvReadError("Sorry, we couldn't read that file. It may be damaged or password-protected.");
