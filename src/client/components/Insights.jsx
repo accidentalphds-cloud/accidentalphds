@@ -1,12 +1,32 @@
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { INSIGHTS } from "../data/siteData.js";
 import { epLabel, fmtTime, watchUrl } from "../utils.js";
+import ArticleCard from "./ArticleCard.jsx";
 
-export default function Insights({ episodes, today }) {
+/** A short takeaway; ep is the released episode it comes from (or nothing) */
+export function InsightCard({ ins, ep }) {
+  return (
+    <article className="insight-card">
+      <span className="badge topic-tag">{ins.topic}</span>
+      <h3>{ins.title}</h3>
+      <p>{ins.text}</p>
+      {ep && (
+        <a className="insight-source" href={watchUrl(ep, ins.start)} target="_blank" rel="noopener noreferrer">
+          From {epLabel(ep)}: {ep.title}{ins.start > 0 ? ` · watch at ${fmtTime(ins.start)}` : ""} →
+        </a>
+      )}
+    </article>
+  );
+}
+
+/** articles: the newest guides (may be none yet) */
+export default function Insights({ episodes, articles }) {
   const [topic, setTopic] = useState("All");
   const topics = useMemo(() => ["All", ...new Set(INSIGHTS.map((i) => i.topic))], []);
   const epByNum = useMemo(() => Object.fromEntries(episodes.map((e) => [e.number, e])), [episodes]);
-  const shown = topic === "All" ? INSIGHTS : INSIGHTS.filter((i) => i.topic === topic);
+  // a taste of three; all of them are on the Insights page
+  const shown = topic === "All" ? INSIGHTS.slice(0, 3) : INSIGHTS.filter((i) => i.topic === topic);
 
   return (
     <section id="insights" className="section">
@@ -17,7 +37,14 @@ export default function Insights({ episodes, today }) {
             <h2>Insights from the Podcast</h2>
             <p className="section-sub">Key takeaways from our conversations, for when you don't have an hour to listen.</p>
           </div>
+          <Link className="link-arrow" href="/insights">Search all insights →</Link>
         </div>
+
+        {articles.length > 0 && (
+          <div className="insight-grid insight-guides">
+            {articles.map((a) => <ArticleCard key={a.slug} article={a} />)}
+          </div>
+        )}
 
         <div className="filter-chips" role="tablist" aria-label="Filter insights by topic">
           {topics.map((t) => (
@@ -35,21 +62,7 @@ export default function Insights({ episodes, today }) {
         </div>
 
         <div className="insight-grid">
-          {shown.map((ins) => {
-            const ep = epByNum[ins.episode];
-            return (
-              <article key={ins.title} className="insight-card">
-                <span className="badge topic-tag">{ins.topic}</span>
-                <h3>{ins.title}</h3>
-                <p>{ins.text}</p>
-                {ep && ep.date && ep.date <= today && (
-                  <a className="insight-source" href={watchUrl(ep, ins.start)} target="_blank" rel="noopener noreferrer">
-                    From {epLabel(ep)}: {ep.title}{ins.start > 0 ? ` · watch at ${fmtTime(ins.start)}` : ""} →
-                  </a>
-                )}
-              </article>
-            );
-          })}
+          {shown.map((ins) => <InsightCard key={ins.title} ins={ins} ep={epByNum[ins.episode]} />)}
         </div>
       </div>
     </section>

@@ -1,5 +1,7 @@
 import { countdownText, daysUntil, epLabel, fmtLong } from "../utils.js";
 import Guest from "./Guest.jsx";
+import { nextRelease, scheduleText } from "../schedule.js";
+import { SITE_CONFIG } from "../data/siteData.js";
 
 function DateBlock({ date }) {
   if (!date) {
@@ -19,7 +21,7 @@ function DateBlock({ date }) {
   );
 }
 
-export default function UpcomingEpisodes({ episodes, today }) {
+export default function UpcomingEpisodes({ episodes, today, schedule }) {
   return (
     <section id="upcoming" className="section section-tinted">
       <div className="container">
@@ -27,17 +29,23 @@ export default function UpcomingEpisodes({ episodes, today }) {
           <div>
             <p className="eyebrow">Coming soon</p>
             <h2>Upcoming Episodes</h2>
+            {schedule && (
+              <p className="section-sub schedule-line">
+                <strong>{scheduleText(schedule)}.</strong> Next one: {fmtLong(nextRelease(schedule, today))}.
+              </p>
+            )}
           </div>
+          <a className="link-arrow" href={`${SITE_CONFIG.youtubeChannel}?sub_confirmation=1`} target="_blank" rel="noopener noreferrer">Subscribe on YouTube →</a>
         </div>
         {episodes.length ? (
           <ol className="upcoming-list">
             {episodes.map((ep, i) => (
               <li key={ep.number} className={`upcoming-item ${i === 0 ? "is-next" : ""}`}>
-                <DateBlock date={ep.date} />
+                <DateBlock date={ep.date && ep.date >= today ? ep.date : null} />
                 <div>
                   <div className="card-meta">
                     <span className="badge">{epLabel(ep)}</span>
-                    <span>{ep.date ? `Releases ${fmtLong(ep.date)}` : "Release date to be announced"}</span>
+                    <span>{ep.date && ep.date >= today ? `Releases ${fmtLong(ep.date)}` : "Release date to be announced"}</span>
                   </div>
                   <h3>{ep.title}</h3>
                   <Guest name={ep.guest} />

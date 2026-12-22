@@ -28,7 +28,7 @@ export default function Hosts() {
           {HOSTS.map((h, i) => (
             <article key={h.name} className="host-card">
               <div className="avatar" style={{ background: HOST_COLORS[i % HOST_COLORS.length] }}>
-                {h.photo ? <img src={h.photo} alt={h.name} /> : initials(h.name)}
+                {h.photo ? <img src={h.photo} alt={h.name} loading="lazy" /> : initials(h.name)}
               </div>
               <h3>{h.name}</h3>
               <div className="host-role">{h.role}</div>

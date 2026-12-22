@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_DESCRIPTION } from "@/content/site";
 
 /** Makes the site installable as an app (home screen / desktop icon, opens in its own window) */
 export default function manifest(): MetadataRoute.Manifest {
@@ -6,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "The Accidental PhDs",
     short_name: "Accidental PhDs",
-    description: "The Accidental PhDs podcast: episodes, guest applications, chat with the hosts and the recording room.",
+    description: SITE_DESCRIPTION,
     start_url: "/",
     scope: "/",
     display: "standalone",

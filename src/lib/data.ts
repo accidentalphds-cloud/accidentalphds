@@ -15,6 +15,9 @@ import type { SessionUser } from "./auth";
     recordings      _id = uuid, application_id
     cv_files        _id = application id   (the original CV; opened through /api/applications/[id]/cv)
     episodes, insights, hosts   site content (seeded)
+    articles        _id = web address (slug); status "draft" (hosts only) or "published"
+    subscribers     _id = email address of a newsletter subscriber; token = their unsubscribe link
+    settings        key = "schedule" (publishing rhythm) or "article-drafts" (first drafts were added)
 */
 
 export interface ProfileDoc {

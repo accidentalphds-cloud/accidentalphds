@@ -3,7 +3,7 @@ import { fmtLong, watchUrl } from "../utils.js";
 import Thumb from "./Thumb.jsx";
 import Guest from "./Guest.jsx";
 
-export default function Hero({ latest, releasedCount, next }) {
+export default function Hero({ latest, releasedCount, nextDate }) {
   return (
     <section className="hero">
       <div className="container hero-grid">
@@ -15,7 +15,7 @@ export default function Hero({ latest, releasedCount, next }) {
           <p className="hero-mission">{SITE_CONFIG.mission}</p>
           <div className="hero-actions">
             <a href="#latest" className="btn btn-primary">
-              ▶ Watch latest episode
+              ▶ Watch the latest episode
             </a>
             <a href="#guest" className="btn btn-ghost">
               Apply to be a guest
@@ -32,7 +32,7 @@ export default function Hero({ latest, releasedCount, next }) {
             </div>
             <div>
               <strong>
-                {next?.date ? next.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : next ? "Soon" : "TBA"}
+                {nextDate ? nextDate.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "Soon"}
               </strong>
               <span>next episode</span>
             </div>
@@ -41,7 +41,7 @@ export default function Hero({ latest, releasedCount, next }) {
 
         {latest && (
           <a className="hero-card" href={watchUrl(latest)} target="_blank" rel="noopener noreferrer">
-            <Thumb episode={latest} />
+            <Thumb episode={latest} priority />
             <div className="card-body">
               <div className="card-meta">
                 <span className="badge badge-new">New episode</span>

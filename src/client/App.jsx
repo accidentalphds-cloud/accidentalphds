@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { EPISODES, VIDEOS } from "./data/siteData.js";
 import { channelFeed, splitEpisodes, startOfToday } from "./utils.js";
+import { nextRelease } from "./schedule.js";
 import ScienceBackground from "./components/ScienceBackground.jsx";
 import Header from "./components/Header.jsx";
 import Hero from "./components/Hero.jsx";
@@ -10,11 +11,18 @@ import UpcomingEpisodes from "./components/UpcomingEpisodes.jsx";
 import Insights from "./components/Insights.jsx";
 import Hosts from "./components/Hosts.jsx";
 import GuestForm from "./components/GuestForm.jsx";
+import Newsletter from "./components/Newsletter.jsx";
+import StartHere from "./components/StartHere.jsx";
 import Footer from "./components/Footer.jsx";
 
-export default function App() {
+/**
+ * @param {{ articles?: { slug: string, title: string, topic: string, summary: string, reading: string }[], schedule?: import("@/content/site").Schedule | null }} props
+ * articles: the newest guides; schedule: the publishing rhythm, or null
+ */
+export default function App({ articles = [], schedule = null }) {
   const [today] = useState(startOfToday);
-  const { all, released, upcoming } = useMemo(() => splitEpisodes(EPISODES, today), [today]);
+  const { released, upcoming } = useMemo(() => splitEpisodes(EPISODES, today), [today]);
+  const nextDate = upcoming.find((e) => e.date && e.date >= today)?.date || nextRelease(schedule, today);
   const feed = useMemo(() => channelFeed(released, VIDEOS), [released]);
 
   // Coming back from the profile/dashboard pages with a link like "#guest": scroll to that section
@@ -28,11 +36,13 @@ export default function App() {
       <ScienceBackground />
       <Header />
       <main id="top">
-        <Hero latest={feed[0]} releasedCount={feed.length} next={upcoming[0]} />
+        <Hero latest={feed[0]} releasedCount={feed.length} nextDate={nextDate} />
+        <StartHere />
         <LatestEpisodes episodes={feed} />
-        <UpcomingEpisodes episodes={upcoming} today={today} />
-        <Insights episodes={all} today={today} />
+        <UpcomingEpisodes episodes={upcoming} today={today} schedule={schedule} />
+        <Insights episodes={released} articles={articles} />
         <Hosts />
+        <div className="container"><Newsletter /></div>
         <GuestForm />
       </main>
       <Footer />

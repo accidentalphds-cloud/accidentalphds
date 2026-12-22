@@ -12,6 +12,7 @@ import Header from "../components/Header.jsx";
 // the Word-style editor is large, so it's only downloaded when the Questions tab is opened
 const QuestionsDoc = lazy(() => import("../questions/QuestionsDoc.jsx"));
 import { fmtWhen, myTimeZone, toLocalInput } from "../chat/time.js";
+import AdminTools, { AdminSections } from "./AdminTools.jsx";
 import RecordingWhen from "../chat/RecordingWhen.jsx";
 import CalendarMenu from "../chat/CalendarMenu.jsx";
 import { CloudRecordings, SavedRecordings } from "../call/SavedRecordings.jsx";
@@ -419,6 +420,7 @@ function Dashboard({ host, onSignOut }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [selectedId, setSelectedId] = useState(null);
+  const [section, setSection] = useState("applications");
 
   const load = useCallback(async () => {
     setError("");
@@ -500,8 +502,12 @@ function Dashboard({ host, onSignOut }) {
       )}
       {error && <p className="form-error admin-error" role="alert">{error}</p>}
 
+      {section !== "applications" ? (
+        <AdminTools section={section} onSection={setSection} ask={ask} />
+      ) : (
       <div className={`admin-body ${selected ? "has-selection" : ""}`}>
         <aside className="admin-list">
+          <AdminSections current={section} onPick={setSection} />
           <div className="admin-search-row">
             <input
               className="admin-search"
@@ -588,6 +594,7 @@ function Dashboard({ host, onSignOut }) {
           )}
         </main>
       </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TOPICS } from "@/content/site";
 
 /*
   Every input the API accepts is described here. The server parses requests with these schemas,
@@ -191,3 +192,44 @@ export const partReportSchema = z
   .object({ size: z.number().int().min(1).max(PART_SIZE), last: z.boolean().default(false) })
   .strict()
   .refine((p) => p.last || p.size === PART_SIZE, { message: `Pieces must be exactly ${PART_SIZE} bytes except the last`, path: ["size"] });
+
+/* ---------- Insights articles (hosts) ---------- */
+/** A YouTube link (or nothing) → the video's id */
+const youtubeVideo = z.string().trim().max(300).nullish().transform((v, ctx) => {
+  if (!v) return null;
+  const id = v.match(/^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/)|youtu\.be\/)([\w-]{11})(?![\w-])/)?.[1];
+  if (!id) ctx.addIssue({ code: "custom", message: "That doesn't look like a YouTube video link" });
+  return id ?? null;
+});
+const articleFields = {
+  title: z.string().trim().min(5, "Please give the article a title").max(120, "The title can be at most 120 characters"),
+  topic: z.enum(TOPICS),
+  summary: z.string().trim().min(20, "Please write a short summary (at least 20 characters)").max(220, "The summary can be at most 220 characters"),
+  body: z.string().trim().min(100, "The article is too short").max(30_000, "The article is too long"),
+  video: youtubeVideo
+};
+export const articleCreateSchema = z.object(articleFields).strict();
+/** `seen` is the updated_at the host was editing, so two hosts can't silently overwrite each other */
+export const articleUpdateSchema = z
+  .object({ ...articleFields, status: z.enum(["draft", "published"]), seen: z.string().max(40) })
+  .strict();
+
+/* ---------- newsletter ---------- */
+export const subscribeSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().max(254).pipe(z.email("Please enter a valid email address")),
+    website: z.string().max(500).optional() // hidden from people; only bots fill it in
+  })
+  .strict();
+export const unsubscribeSchema = z.object({ token: z.uuid() }).strict();
+export const removeSubscriberSchema = z.object({ email: z.string().max(254) }).strict();
+
+/* ---------- publishing schedule (hosts) ---------- */
+const isoDay = z.iso.date("Please choose a date");
+export const scheduleSchema = z.union([
+  z.object({ every: z.null() }).strict(), // no public promise
+  z.object({ every: z.enum(["week", "two-weeks", "month"]), anchor: isoDay }).strict()
+]);
+export const episodeUpdateSchema = z
+  .object({ releaseDate: z.union([z.literal(""), isoDay]), youtube: youtubeVideo })
+  .strict();

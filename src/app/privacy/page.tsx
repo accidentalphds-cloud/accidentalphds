@@ -1,11 +1,12 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE_CONFIG } from "@/client/data/siteData";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = pageMeta({
   title: "Privacy | The Accidental PhDs",
-  description: "What The Accidental PhDs website keeps about you, why, and how to have it deleted."
-};
+  description: "What The Accidental PhDs website keeps about you, why, and how to have it deleted.",
+  path: "/privacy"
+});
 
 /* Keep this in step with what the site really stores (see the collections in src/lib/data.ts) */
 export default function PrivacyPage() {
@@ -23,6 +24,12 @@ export default function PrivacyPage() {
 
       <h2>If you only visit</h2>
       <p>You don&apos;t need an account to read the site. We don&apos;t use advertising or visitor tracking.</p>
+
+      <h2>If you subscribe to our newsletter</h2>
+      <p>
+        We save your email address and the date you signed up, and use them only to send you new episodes and articles.
+        Every newsletter has a link to unsubscribe, which deletes your address from our list. You can also write to {mail}.
+      </p>
 
       <h2>If you make an account or apply as a guest</h2>
       <ul>
@@ -50,7 +57,7 @@ export default function PrivacyPage() {
       <h2>Who helps us run the site</h2>
       <p>
         These companies store or carry data for us: Vercel (website), MongoDB Atlas (database), Upstash (logins and live
-        updates), Cloudflare (video calls) and Google (login, recordings, fonts and YouTube videos). They may process it
+        updates), Cloudflare (video calls) and Google (login, recordings and YouTube videos and pictures). They may process it
         outside your country. We never sell your information.
       </p>
 

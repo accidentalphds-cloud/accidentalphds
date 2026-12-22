@@ -6,7 +6,7 @@ import { useInstallPrompt } from "./AppInstall.jsx";
 const LINKS = [
   ["#latest", "Episodes"],
   ["#upcoming", "Upcoming"],
-  ["#insights", "Insights"],
+  ["/insights", "Insights"],
   ["#hosts", "Hosts"]
 ];
 
@@ -56,7 +56,7 @@ export default function Header({ base = "" }) {
         </button>
         <nav ref={navRef} className={`nav ${open ? "open" : ""}`}>
           {LINKS.map(([href, label]) => (
-            <a key={href} href={base + href} onClick={close}>
+            <a key={href} href={href.startsWith("/") ? href : base + href} onClick={close}>
               {label}
             </a>
           ))}

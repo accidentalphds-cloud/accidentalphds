@@ -8,6 +8,9 @@ The podcast's website with its own backend. It has these parts:
   - apply (with optional CV extraction)
   - live chat with the hosts, and accept a recording date
   - edit the episode questions together with the hosts
+- **Insights (`/insights`):** searchable guides and takeaways. Hosts write, publish and take off articles in Admin → Articles; the first drafts are in `src/content/article-drafts.ts`.
+- **Newsletter:** sign-up form, list and download in Admin → Newsletter. The site does not send emails.
+- **Publishing schedule:** the first Sunday of every month (`DEFAULT_SCHEDULE` in `src/content/site.ts`) until a host changes or hides it in Admin → Schedule.
 - **Host dashboard (`/admin`):** every application with search, status, private notes, chat, date proposals, the questions document and the episode's recordings.
 - **Recording room (`/call/<application id>`):**
   - video call in the browser between the hosts and the guest

@@ -18,7 +18,7 @@ export const fmtLong = (d) =>
 export const daysUntil = (d, today) => Math.round((d - today) / 86400000);
 
 export const countdownText = (n) =>
-  n === 0 ? "Out today" : n === 1 ? "Tomorrow" : n < 14 ? `In ${n} days` : `In ${Math.round(n / 7)} weeks`;
+  n < 0 ? "Coming soon" : n === 0 ? "Out today" : n === 1 ? "Tomorrow" : n < 14 ? `In ${n} days` : `In ${Math.round(n / 7)} weeks`;
 
 /** Pull the 11-character video id out of any common YouTube URL */
 export const ytId = (url) => {
@@ -37,14 +37,15 @@ export const watchUrl = (ep, start) => {
 export const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** Split episodes into released (newest first) and upcoming (soonest first) */
-// Episodes with no releaseDate count as upcoming ("Date TBA") and are listed after dated ones.
+// An episode is released once its date has come and it has a video link. Without a date it is "Date TBA", listed last.
 export const splitEpisodes = (episodes, today) => {
   const eps = episodes.map((e) => ({ ...e, date: e.releaseDate ? parseDate(e.releaseDate) : null }));
+  const isOut = (e) => Boolean(e.date && e.date <= today && e.youtubeUrl);
   const byDate = (a, b) => (a.date ? (b.date ? a.date - b.date : -1) : b.date ? 1 : a.number - b.number);
   return {
     all: eps,
-    released: eps.filter((e) => e.date && e.date <= today).sort((a, b) => b.date - a.date),
-    upcoming: eps.filter((e) => !e.date || e.date > today).sort(byDate)
+    released: eps.filter(isOut).sort((a, b) => b.date - a.date),
+    upcoming: eps.filter((e) => !isOut(e)).sort(byDate)
   };
 };
 

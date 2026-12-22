@@ -30,7 +30,7 @@ function EpisodeCard({ ep }) {
 
 /** How many cards fit in one row of the grid (it follows the screen width) */
 function useColumns(ref) {
-  const [cols, setCols] = useState(3);
+  const [cols, setCols] = useState(0); // 0 = not measured yet
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -48,7 +48,8 @@ export default function LatestEpisodes({ episodes }) {
   const gridRef = useRef(null);
   const cols = useColumns(gridRef);
   const [rows, setRows] = useState(1);
-  const shown = episodes.slice(0, cols * rows);
+  // before measuring, three cards are sent and site.css hides those that don't fit in one row, so nothing jumps
+  const shown = episodes.slice(0, (cols || 3) * rows);
   const more = episodes.length - shown.length;
 
   return (
@@ -65,7 +66,7 @@ export default function LatestEpisodes({ episodes }) {
         </div>
         {episodes.length ? (
           <>
-            <div className="episode-grid" ref={gridRef}>
+            <div className={`episode-grid ${cols ? "" : "is-first"}`} ref={gridRef}>
               {shown.map((ep) => (
                 <EpisodeCard key={ep.key || ep.number} ep={ep} />
               ))}

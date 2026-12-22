@@ -46,10 +46,10 @@ export default function GuestForm() {
   }, [user]);
 
   let right;
-  if (loading || (user && !user.isHost && !profile)) right = <div className="guest-form guest-loading">Loading…</div>;
+  if (loading || (user && !user.isHost && !profile)) right = <div key="loading" className="guest-form guest-loading">Loading…</div>;
   else if (!user)
     right = (
-      <div className="guest-auth">
+      <div key="auth" className="guest-auth">
         <AuthForm intro="To apply, create a free guest account (or log in). Your profile is saved, the form fills itself in, and you can chat with the hosts about your episode and recording date." />
       </div>
     );
