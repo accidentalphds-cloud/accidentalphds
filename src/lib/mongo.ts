@@ -24,6 +24,7 @@ export function ensureIndexes(): Promise<void> {
         { key: { status: 1 } }
       ]),
       db.collection("messages").createIndex({ application_id: 1, created_at: 1 }),
+      db.collection("host_messages").createIndex({ created_at: -1 }),
       db.collection("recordings").createIndex({ application_id: 1, started_at: -1 }),
       db.collection("episodes").createIndex({ number: 1 }, { unique: true }),
       db.collection("hosts").createIndex({ email: 1 }, { unique: true })

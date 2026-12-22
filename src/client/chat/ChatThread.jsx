@@ -7,6 +7,7 @@ import { fmtWhen, myTimeZone } from "./time.js";
 
 /*
   Messenger-style conversation used by guests (role="guest") and hosts (role="host").
+  `room` swaps in another conversation (the hosts' private chat): { isMine, me, list, send, seen, subscribe }.
   Messages are checked every few seconds; your own messages appear instantly while sending.
 */
 
@@ -158,8 +159,11 @@ function ProposePopover({ onPropose, onClose }) {
 
 /* ================================================================ */
 export default function ChatThread({
-  appId, role, title, subtitle, avatar, actions, banner, otherLastReadAt, myLastReadAt, onChanged, emptyHint
+  appId, role, title, subtitle, avatar, actions, banner, otherLastReadAt, myLastReadAt, onChanged, emptyHint, room
 }) {
+  const roomRef = useRef(room);
+  roomRef.current = room;
+  const isMine = (m) => (room ? room.isMine(m) : m.sender === role);
   const [messages, setMessages] = useState(null);
   const [pending, setPending] = useState([]); // optimistic messages while sending
   const [text, setText] = useState("");
@@ -198,12 +202,14 @@ export default function ChatThread({
   /* ----- loading & polling ----- */
   const load = useCallback(async () => {
     try {
-      const msgs = await listMessages(appId);
+      const r = roomRef.current;
+      const msgs = await (r ? r.list() : listMessages(appId));
       setMessages(msgs);
       setError("");
       if (msgs.length !== lastCount.current) {
         lastCount.current = msgs.length;
-        markRead(appId, role).then(() => onChanged?.("read")).catch(() => {});
+        if (r) r.seen(msgs);
+        else markRead(appId, role).then(() => onChanged?.("read")).catch(() => {});
       }
     } catch (e) {
       setError(`Couldn't load messages: ${e.message}`);
@@ -220,7 +226,7 @@ export default function ChatThread({
     load();
     const t = setInterval(() => document.visibilityState === "visible" && load(), POLL_MS); // backup
     // live updates: new messages / proposals right away; read receipts and accepted dates refresh the page around the chat
-    const stop = subscribe({ app: appId }, (ev) => {
+    const stop = roomRef.current ? roomRef.current.subscribe(load) : subscribe({ app: appId }, (ev) => {
       if (ev.type === "message" || ev.type === "proposal" || ev.type === "resync") load();
       if (ev.type === "read" || ev.type === "scheduled" || ev.type === "status" || ev.type === "resync") onChangedRef.current?.("changed");
     });
@@ -234,10 +240,8 @@ export default function ChatThread({
 
   if (messages && unreadMarker.current === undefined) {
     const since = unreadFrom.current;
-    const firstUnread = messages.find((m) => m.sender !== role && (!since || m.created_at > since));
-    unreadMarker.current = firstUnread
-      ? { id: firstUnread.id, count: messages.filter((m) => m.sender !== role && (!since || m.created_at > since)).length }
-      : null;
+    const unread = messages.filter((m) => !isMine(m) && (!since || m.created_at > since));
+    unreadMarker.current = unread.length ? { id: unread[0].id, count: unread.length } : null;
   }
 
   const items = useMemo(() => {
@@ -287,7 +291,7 @@ export default function ChatThread({
       return;
     }
     const last = all[all.length - 1];
-    if (atBottom || (last && last.sender === role)) scrollToBottom(true);
+    if (atBottom || (last && isMine(last))) scrollToBottom(true);
     else setNewWhileUp((n) => n + 1);
   }, [items.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -310,7 +314,7 @@ export default function ChatThread({
 
   const deliver = async (tmp) => {
     try {
-      await sendMessage(appId, tmp.body, role);
+      await (room ? room.send(tmp.body) : sendMessage(appId, tmp.body, role));
       await load();
       setPending((p) => p.filter((x) => x.id !== tmp.id));
     } catch (ex) {
@@ -323,7 +327,7 @@ export default function ChatThread({
     e?.preventDefault();
     const body = text.trim();
     if (!body) return;
-    const tmp = { id: `tmp-${Date.now()}`, body, created_at: new Date().toISOString(), sender: role, kind: "text", pending: true };
+    const tmp = { id: `tmp-${Date.now()}`, body, created_at: new Date().toISOString(), sender: role, author_name: room?.me, kind: "text", pending: true };
     setPending((p) => [...p, tmp]);
     setText("");
     setPanel(null);
@@ -391,7 +395,7 @@ export default function ChatThread({
           if (it.type === "proposal") return <ProposalCard key={it.key} m={it.m} role={role} onAct={act} />;
 
           const m = it.m;
-          const mine = m.sender === role;
+          const mine = isMine(m);
           const host = m.sender === "host" ? hostByName(m.author_name) : null;
           const showAuthor = it.groupStart && (!mine || role === "host");
           return (
@@ -404,8 +408,8 @@ export default function ChatThread({
               <div className={`cx-bubble ${m.failed ? "failed" : ""}`}>
                 {showAuthor && (
                   <span className="cx-author">
-                    {mine && role === "host" ? `${m.author_name || "Host"} (host)` : m.author_name || (m.sender === "host" ? "Host" : "Guest")}
-                    {!mine && m.sender === "host" && <em className="cx-host-tag">Host</em>}
+                    {mine && role === "host" && !room ? `${m.author_name || "Host"} (host)` : m.author_name || (m.sender === "host" ? "Host" : "Guest")}
+                    {!mine && !room && m.sender === "host" && <em className="cx-host-tag">Host</em>}
                   </span>
                 )}
                 <span className="cx-text"><Linkified text={m.body || ""} /></span>
@@ -439,7 +443,7 @@ export default function ChatThread({
             ))}
           </div>
         )}
-        {panel === "propose" && role === "host" && (
+        {panel === "propose" && role === "host" && !room && (
           <ProposePopover onClose={() => setPanel(null)} onPropose={(iso, note) => act(() => proposeDate(appId, iso, note))} />
         )}
 
@@ -447,7 +451,7 @@ export default function ChatThread({
           <button type="button" className={`cx-icon-btn ${panel === "emoji" ? "active" : ""}`} onClick={() => setPanel(panel === "emoji" ? null : "emoji")} aria-label="Emoji">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="9" cy="10" r="1.2" fill="currentColor" /><circle cx="15" cy="10" r="1.2" fill="currentColor" /><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
           </button>
-          {role === "host" && (
+          {role === "host" && !room && (
             <button type="button" className={`cx-icon-btn ${panel === "propose" ? "active" : ""}`} onClick={() => setPanel(panel === "propose" ? null : "propose")} aria-label="Propose a recording time" title="Propose a recording time">
               <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><path d="M12 13v4M10 15h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
             </button>
@@ -457,7 +461,7 @@ export default function ChatThread({
             rows={1}
             value={text}
             maxLength={4000}
-            placeholder="Type a message"
+            placeholder={room ? "Message the hosts" : "Type a message"}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

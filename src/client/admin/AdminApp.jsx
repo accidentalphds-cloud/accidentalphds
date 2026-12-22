@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, Suspense, lazy } fro
 import { SITE_CONFIG } from "../data/siteData.js";
 import CvPreview from "../components/CvPreview.jsx";
 import ChatThread, { Avatar } from "../chat/ChatThread.jsx";
+import HostChat, { HOST_CHAT_EVENT, useHostChatUnread } from "../chat/HostChat.jsx";
 import GoogleButton from "../components/GoogleButton.jsx";
 import useConfirm from "../components/useConfirm.jsx";
 import Header from "../components/Header.jsx";
@@ -95,6 +96,9 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
   const [showRawCv, setShowRawCv] = useState(false);
   const [tab, setTab] = useState(app.unread > 0 ? "chat" : "application");
 
+  const [chatWith, setChatWith] = useState("guest"); // "guest" | "hosts"
+  const hostUnread = useHostChatUnread(tab === "chat" && chatWith === "hosts");
+
   useEffect(() => {
     setStatus(app.status);
     setNotes(app.host_notes || "");
@@ -137,7 +141,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
       if (overflow > 0) window.scrollBy({ top: overflow });
     });
     return () => cancelAnimationFrame(id);
-  }, [tab, app.id]);
+  }, [tab, chatWith, app.id]);
 
   const profile = app.profile_link && safeUrl(app.profile_link);
   const facts = [
@@ -177,7 +181,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
           📋 Status {dirty && tab !== "status" && <span className="admin-unsaved" title="Unsaved changes">•</span>}
         </button>
         <button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "active" : ""} onClick={openChat}>
-          💬 Chat {app.unread > 0 && tab !== "chat" && <span className="unread-dot">{app.unread}</span>}
+          💬 Chat {app.unread + hostUnread > 0 && tab !== "chat" && <span className="unread-dot">{app.unread + hostUnread}</span>}
         </button>
         <button role="tab" aria-selected={tab === "questions"} className={tab === "questions" ? "active" : ""} onClick={() => setTab("questions")}>
           📝 Questions
@@ -254,6 +258,21 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
       )}
 
       {tab === "chat" && (
+        <div className="hc-switch" role="group" aria-label="Who to chat with">
+          <button type="button" className={chatWith === "guest" ? "active" : ""} aria-pressed={chatWith === "guest"} onClick={() => setChatWith("guest")}>
+            💬 {app.name.split(" ")[0]} (guest)
+            {app.unread > 0 && chatWith !== "guest" && <span className="unread-dot">{app.unread}</span>}
+          </button>
+          <button type="button" className={chatWith === "hosts" ? "active" : ""} aria-pressed={chatWith === "hosts"} onClick={() => setChatWith("hosts")}>
+            🔒 Hosts only
+            {hostUnread > 0 && <span className="unread-dot">{hostUnread}</span>}
+          </button>
+        </div>
+      )}
+
+      {tab === "chat" && chatWith === "hosts" && <HostChat />}
+
+      {tab === "chat" && chatWith === "guest" && (
         <ChatThread
           appId={app.id}
           role="host"
@@ -353,7 +372,10 @@ function Dashboard({ host, onSignOut }) {
   // live updates (Redis) for new applications and messages, plus a slow backup check
   useEffect(() => {
     const t = setInterval(() => document.visibilityState === "visible" && load(), 60000); // backup
-    const stop = subscribe({ hosts: 1 }, () => load()); // live: new applications, guest messages, accepted dates
+    const stop = subscribe({ hosts: 1 }, (ev) => {
+      if (ev.type === "host-chat" || ev.type === "resync") window.dispatchEvent(new Event(HOST_CHAT_EVENT));
+      if (ev.type !== "host-chat") load();
+    }); // live: new applications, guest messages, accepted dates
     return () => { clearInterval(t); stop(); };
   }, [load]);
 

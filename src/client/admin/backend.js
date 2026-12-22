@@ -223,6 +223,16 @@ export async function sendMessage(appId, body) {
   await api(`/api/applications/${appId}/messages`, { method: "POST", body: { body: text } });
 }
 
+/** The hosts' private chat (the server refuses guests) */
+export async function listHostMessages() {
+  const { messages } = await api("/api/host-chat");
+  return messages;
+}
+
+export async function sendHostMessage(authorName, body) {
+  await api("/api/host-chat", { method: "POST", body: { author_name: authorName, body: body.trim() } });
+}
+
 export async function proposeDate(appId, isoDate, note) {
   await api(`/api/applications/${appId}/proposals`, { method: "POST", body: { proposed_at: isoDate, note: note || "" } });
 }

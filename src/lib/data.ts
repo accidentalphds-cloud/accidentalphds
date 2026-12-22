@@ -9,6 +9,7 @@ import type { SessionUser } from "./auth";
     applications    _id = uuid, user_id = owner
     notes           _id = application id   (hosts only; never sent to guests)
     messages        _id = uuid, application_id
+    host_messages   _id = uuid             (hosts only; never sent to guests)
     question_docs   _id = application id
     recordings      _id = uuid, application_id
     episodes, insights, hosts   site content (seeded)
@@ -70,6 +71,14 @@ export interface MessageDoc {
   proposal_status: "pending" | "accepted" | "declined" | "withdrawn" | null;
 }
 
+export interface HostMessageDoc {
+  _id: string;
+  created_at: string;
+  author_id: string;
+  author_name: string; // typed by the host
+  body: string;
+}
+
 export interface QuestionDoc {
   _id: string;
   content_html: string;
@@ -104,6 +113,7 @@ export const col = {
   applications: () => db.collection<ApplicationDoc>("applications"),
   notes: () => db.collection<{ _id: string; notes: string | null; updated_at: string }>("notes"),
   messages: () => db.collection<MessageDoc>("messages"),
+  hostMessages: () => db.collection<HostMessageDoc>("host_messages"),
   questions: () => db.collection<QuestionDoc>("question_docs"),
   recordings: () => db.collection<RecordingDoc>("recordings"),
   hosts: () => db.collection<{ _id: string; email: string; name: string; display_name: string; role: string; location: string; bio: string; photo: string; order: number }>("hosts")

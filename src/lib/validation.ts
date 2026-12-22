@@ -104,6 +104,10 @@ export const messageCreateSchema = z
   .object({ body: z.string().trim().min(1, "Message is empty").max(4000, "Message is too long (max 4000 characters)") })
   .strict();
 
+export const hostMessageSchema = messageCreateSchema
+  .extend({ author_name: z.string().trim().min(1, "Please write your name").max(60) })
+  .strict();
+
 export const proposalCreateSchema = z
   .object({
     proposed_at: z.iso
