@@ -11,6 +11,7 @@ import Header from "../components/Header.jsx";
 // the Word-style editor is large, so it's only downloaded when the Questions tab is opened
 const QuestionsDoc = lazy(() => import("../questions/QuestionsDoc.jsx"));
 import { fmtWhen, myTimeZone, toLocalInput } from "../chat/time.js";
+import RecordingWhen from "../chat/RecordingWhen.jsx";
 import CalendarMenu from "../chat/CalendarMenu.jsx";
 import { CloudRecordings, SavedRecordings } from "../call/SavedRecordings.jsx";
 import {
@@ -306,7 +307,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
           avatar={<Avatar name={app.name} size={40} />}
           banner={app.recording_at ? (
             <>
-              <span className="cx-rec-when"><em>📌 Recording confirmed</em><strong>{fmtWhen(app.recording_at)}</strong></span>
+              <RecordingWhen at={app.recording_at} />
               <CalendarMenu
                 start={app.recording_at}
                 title={`Podcast recording with ${app.name}`}

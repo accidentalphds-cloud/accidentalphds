@@ -328,8 +328,20 @@ export default function ChatThread({
     else setNewWhileUp((n) => n + 1);
   }, [items.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the date label stays at the top while scrolling: hide it once the next day's label gets there
+  const tidyDays = () => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const line = el.getBoundingClientRect().top + 64;
+    const days = [...el.querySelectorAll(".cx-day")];
+    const passed = days.map((d) => d.getBoundingClientRect().top < line);
+    days.forEach((d, i) => d.classList.toggle("passed", Boolean(passed[i + 1])));
+  };
+  useLayoutEffect(tidyDays, [items]);
+
   const onScroll = () => {
     const el = bodyRef.current;
+    tidyDays();
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     setAtBottom(bottom);
     if (bottom) setNewWhileUp(0);

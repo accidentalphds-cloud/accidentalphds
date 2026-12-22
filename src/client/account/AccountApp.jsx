@@ -10,6 +10,7 @@ import ChatThread from "../chat/ChatThread.jsx";
 // the Word-style editor is large, so it's only downloaded when the Questions tab is opened
 const QuestionsDoc = lazy(() => import("../questions/QuestionsDoc.jsx"));
 import { fmtWhen } from "../chat/time.js";
+import RecordingWhen from "../chat/RecordingWhen.jsx";
 import CalendarMenu from "../chat/CalendarMenu.jsx";
 import AuthForm from "./AuthForm.jsx";
 
@@ -120,7 +121,7 @@ function ProfileCard({ profile, image, onSaved }) {
 function RecordingPin({ app }) {
   return (
     <>
-      <span className="cx-rec-when"><em>📌 Recording confirmed</em><strong>{fmtWhen(app.recording_at)}</strong></span>
+      <RecordingWhen at={app.recording_at} />
       <CalendarMenu
         start={app.recording_at}
         title="The Accidental PhDs: podcast recording"

@@ -1504,12 +1504,25 @@ button.cx-quote { cursor: pointer; }
 .cx-head { z-index: 4; }
 .cx-head-text { flex: 1; }
 .cx-rec { display: flex; align-items: center; gap: 0.7rem; flex-shrink: 0; padding: 0.3rem 0.4rem 0.3rem 0.8rem; border: 1px solid rgba(45, 212, 191, .3); border-radius: 14px; background: rgba(45, 212, 191, .1); }
-.cx-rec-when { display: grid; line-height: 1.3; }
+.cx-rec-when > span { display: grid; line-height: 1.3; }
+.cx-rec-when > .short { display: none; }
 .cx-rec-when em { font-style: normal; font-size: 0.72rem; color: #b7f5ea; }
 .cx-rec-when strong { font-size: 0.86rem; color: #fff; white-space: nowrap; }
-@media (max-width: 760px) {
-  .cx-head { flex-wrap: wrap; row-gap: 0.5rem; }
-  .cx-head-text { flex: 1 1 120px; }
-  .cx-rec { order: 5; flex: 1 1 100%; justify-content: space-between; }
-}
 .cx-rec .cx-btn { white-space: nowrap; padding: 0.4rem 0.75rem; }
+@media (max-width: 760px) {
+  .cx-head { gap: 0.5rem; padding: 0.45rem 0.7rem; }
+  .cx-head > .cx-avatar { width: 34px !important; height: 34px !important; }
+  .cx-head-text strong { font-size: 0.88rem; }
+  .cx-head-text span { font-size: 0.7rem; }
+  .cx-rec { gap: 0.4rem; padding: 0.2rem 0.25rem 0.2rem 0.55rem; border-radius: 11px; }
+  .cx-rec-when > .full { display: none; }
+  .cx-rec-when > .short { display: grid; line-height: 1.2; }
+  .cx-rec-when em { font-size: 0.66rem; white-space: nowrap; }
+  .cx-rec-when strong { font-size: 0.76rem; }
+  .cx-rec .cx-btn { width: 32px; height: 32px; padding: 0; font-size: 0.85rem; }
+  .cx-rec .cal-label { display: none; }
+  .cx-head .cx-video-btn { width: 34px; height: 34px; }
+}
+.cx-day.passed { visibility: hidden; }
+.cx-bubble { display: flow-root; } /* keeps the time inside when it drops to its own line */
+.cx-bubble .cx-meta { margin-bottom: 0.15rem; }
