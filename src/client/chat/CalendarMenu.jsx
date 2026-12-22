@@ -51,8 +51,8 @@ export default function CalendarMenu({ start, title, description, durationMin = 
 
   return (
     <span className="cal-menu" ref={ref}>
-      <button ref={btnRef} type="button" className="cx-btn" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-        📅 Add to calendar <span aria-hidden="true">▾</span>
+      <button ref={btnRef} type="button" className="cx-btn" aria-label="Add to calendar" title="Add to calendar" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+        📅 Add <span aria-hidden="true">▾</span>
       </button>
       {open && (
         <span className="cal-menu-list" role="menu" style={pos ? { position: "fixed", left: pos.left, top: pos.top, right: "auto" } : undefined}>

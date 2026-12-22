@@ -120,8 +120,7 @@ function ProfileCard({ profile, image, onSaved }) {
 function RecordingPin({ app }) {
   return (
     <>
-      <span>📌 Recording confirmed: <strong>{fmtWhen(app.recording_at)}</strong></span>
-      <button className="cx-btn primary" onClick={() => window.open(`/call/${app.id}`, "_blank")}>🎥 Join recording room</button>
+      <span className="cx-rec-when"><em>📌 Recording confirmed</em><strong>{fmtWhen(app.recording_at)}</strong></span>
       <CalendarMenu
         start={app.recording_at}
         title="The Accidental PhDs: podcast recording"

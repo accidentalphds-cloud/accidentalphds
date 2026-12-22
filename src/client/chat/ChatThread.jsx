@@ -526,10 +526,9 @@ export default function ChatThread({
           <strong>{title}</strong>
           {subtitle && <span>{subtitle}</span>}
         </div>
+        {banner && <div className="cx-rec">{banner}</div>}
         {actions && <div className="cx-head-actions">{actions}</div>}
       </header>
-
-      {banner && <div className="cx-pinned">{banner}</div>}
 
       <div className="cx-body" ref={bodyRef} onScroll={onScroll} aria-live="polite">
         {messages === null && <div className="cx-loading"><span /><span /><span /></div>}

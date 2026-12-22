@@ -306,7 +306,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
           avatar={<Avatar name={app.name} size={40} />}
           banner={app.recording_at ? (
             <>
-              <span>📌 Recording confirmed: <strong>{fmtWhen(app.recording_at)}</strong></span>
+              <span className="cx-rec-when"><em>📌 Recording confirmed</em><strong>{fmtWhen(app.recording_at)}</strong></span>
               <CalendarMenu
                 start={app.recording_at}
                 title={`Podcast recording with ${app.name}`}
@@ -320,7 +320,7 @@ Recording room: ${window.location.origin}/call/${app.id}`}
           myLastReadAt={app.host_last_read_at}
           onChanged={onRefresh}
           onForward={(m) => { setForward({ ...m, guest_name: app.name }); setChatWith("hosts"); }}
-          emptyHint={`No messages yet. Say hello to {app.name.split(" ")[0]}, or tap the calendar button to propose a recording time.`}
+          emptyHint={`No messages yet. Say hello to ${app.name.split(" ")[0]}, or tap the calendar button to propose a recording time.`}
         />
       )}
 
