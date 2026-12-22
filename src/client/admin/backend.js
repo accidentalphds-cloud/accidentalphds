@@ -74,15 +74,6 @@ async function me() {
   return cached;
 }
 
-export const STATUSES = [
-  ["new", "New"],
-  ["reviewed", "Reviewed"],
-  ["shortlisted", "Shortlisted"],
-  ["invited", "Invited"],
-  ["scheduled", "Scheduled"],
-  ["declined", "Declined"]
-];
-
 export const GUEST_STATUS = {
   new: "Received",
   reviewed: "Under review",

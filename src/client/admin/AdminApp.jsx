@@ -13,11 +13,12 @@ import { fmtWhen } from "../chat/time.js";
 import CalendarMenu from "../chat/CalendarMenu.jsx";
 import { CloudRecordings, SavedRecordings } from "../call/SavedRecordings.jsx";
 import {
-  STATUSES, backendConfigured, currentHost, deleteApplication, listApplications, saveNotes, sendMessage, signIn, signOut, subscribe, updateApplication
+  backendConfigured, currentHost, deleteApplication, listApplications, saveNotes, sendMessage, signIn, signOut, subscribe, updateApplication
 } from "./backend.js";
 
-/* The list shows three groups; the finer statuses are set in the Status tab */
+/* Hosts work with three groups. Older applications may still hold a finer status (reviewed, shortlisted, scheduled) */
 const GROUPS = [["open", "Not invited"], ["invited", "Invited"], ["declined", "Declined"]];
+const GROUP_STATUS = { open: "new", invited: "invited", declined: "declined" }; // what choosing a group saves
 const groupLabel = Object.fromEntries(GROUPS);
 const groupOf = (status) => (status === "invited" || status === "scheduled" ? "invited" : status === "declined" ? "declined" : "open");
 const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -211,8 +212,15 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
         <div className="admin-review">
           <label className="field">
             <span>Status</span>
-            <select value={status} onChange={(e) => { setStatus(e.target.value); setSaved(false); }}>
-              {STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            <select
+              value={groupOf(status)}
+              onChange={(e) => {
+                // choosing the group it is already in keeps the stored status as it was
+                setStatus(e.target.value === groupOf(app.status) ? app.status : GROUP_STATUS[e.target.value]);
+                setSaved(false);
+              }}
+            >
+              {GROUPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
           <label className="field">
