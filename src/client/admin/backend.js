@@ -198,6 +198,7 @@ export async function listApplications() {
 export async function updateApplication(id, patch) {
   const body = {};
   if (patch.status) body.status = patch.status;
+  if (patch.recording_at !== undefined) body.recording_at = patch.recording_at; // null clears it
   if (patch.read_at) body.read = true;
   if (!Object.keys(body).length) return; // read receipts go through markRead()
   await api(`/api/applications/${id}`, { method: "PATCH", body });

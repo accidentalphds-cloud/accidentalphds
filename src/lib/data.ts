@@ -190,20 +190,27 @@ export function assertHost(user: SessionUser) {
   if (user.role !== "host") throw forbidden("Only hosts can do this");
 }
 
-/** Unread counts + last message for a list of applications */
+interface ConversationMeta {
+  unread: number;
+  last: unknown;
+  proposed_at: string | null; // newest recording time still waiting for the guest's answer
+}
+
+/** Unread counts, last message and open proposal for a list of applications */
 export async function conversationMeta(appIds: string[], fromSender: "host" | "guest", lastReadKey: "host_last_read_at" | "guest_last_read_at", apps: ApplicationDoc[]) {
-  if (!appIds.length) return new Map<string, { unread: number; last: unknown }>();
+  if (!appIds.length) return new Map<string, ConversationMeta>();
   const msgs = await col.messages()
-    .find({ application_id: { $in: appIds } }, { projection: { application_id: 1, sender: 1, created_at: 1, kind: 1, body: 1, author_name: 1, deleted_at: 1 } })
+    .find({ application_id: { $in: appIds } }, { projection: { application_id: 1, sender: 1, created_at: 1, kind: 1, body: 1, author_name: 1, deleted_at: 1, proposed_at: 1, proposal_status: 1 } })
     .sort({ created_at: 1 })
     .toArray();
   const byApp = new Map(apps.map((a) => [a._id, a]));
-  const meta = new Map<string, { unread: number; last: unknown }>();
-  for (const id of appIds) meta.set(id, { unread: 0, last: null });
+  const meta = new Map<string, ConversationMeta>();
+  for (const id of appIds) meta.set(id, { unread: 0, last: null, proposed_at: null });
   for (const m of msgs) {
     const entry = meta.get(m.application_id)!;
     const since = byApp.get(m.application_id)?.[lastReadKey];
     if (m.sender === fromSender && !m.deleted_at && (!since || m.created_at > since)) entry.unread += 1;
+    if (m.kind === "proposal" && m.proposal_status === "pending") entry.proposed_at = m.proposed_at;
     entry.last = {
       body: m.deleted_at ? "Message deleted" : m.kind === "proposal" ? "📅 Proposed a recording time" : (m.body || "").slice(0, 140),
       sender: m.sender,

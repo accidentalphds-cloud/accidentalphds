@@ -14,7 +14,7 @@ export const GET = route<Ctx>(async (req, ctx) => {
   return Response.json({ application: forViewer(app, user) });
 });
 
-/** Hosts: change status / mark as opened */
+/** Hosts: change status / set the recording date / mark as opened */
 export const PATCH = route<Ctx>(async (req, ctx) => {
   const user = await requireHost(req);
   const { id } = await ctx.params;
@@ -22,6 +22,7 @@ export const PATCH = route<Ctx>(async (req, ctx) => {
   const patch = await readJson(req, applicationUpdateSchema);
   const set: Record<string, unknown> = {};
   if (patch.status) set.status = patch.status;
+  if (patch.recording_at !== undefined) set.recording_at = patch.recording_at && new Date(patch.recording_at).toISOString();
   if (patch.read) set.read_at = nowIso();
   const app = await col.applications().findOneAndUpdate(
     { _id: id, ...(patch.read ? { read_at: null } : {}) },
@@ -29,6 +30,16 @@ export const PATCH = route<Ctx>(async (req, ctx) => {
     { returnDocument: "after" }
   );
   if (patch.status) await publish(`app:${id}`, { type: "status", status: patch.status });
+  if (patch.recording_at !== undefined) {
+    // the hosts' date replaces any proposal still waiting for an answer
+    const { modifiedCount } = await col.messages().updateMany(
+      { application_id: id, kind: "proposal", proposal_status: "pending" },
+      { $set: { proposal_status: "withdrawn" } }
+    );
+    if (modifiedCount) await publish(`app:${id}`, { type: "proposal", status: "withdrawn" });
+    await publish(`app:${id}`, { type: "scheduled", recording_at: set.recording_at });
+    await publish("hosts", { type: "scheduled", application_id: id });
+  }
   return Response.json({ application: app ? forViewer(app, user) : null });
 });
 

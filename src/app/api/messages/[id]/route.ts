@@ -55,6 +55,7 @@ export const PATCH = route<Ctx>(async (req, ctx) => {
     await publish("hosts", { type: "scheduled", application_id: app._id });
   }
   await publish(`app:${app._id}`, { type: "proposal", id, status: newStatus });
+  await publish("hosts", { type: "proposal", application_id: app._id }); // the admin list shows open proposals
   return Response.json({ ok: true, status: newStatus });
 });
 

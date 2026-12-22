@@ -286,7 +286,7 @@ legend {
 }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .field { display: flex; flex-direction: column; gap: 0.45rem; }
-.field > span { font-size: 0.86rem; font-weight: 500; color: var(--text); }
+.field > span, .field > label { font-size: 0.86rem; font-weight: 500; color: var(--text); }
 .field b, .consent b { color: var(--accent); }
 .field input, .field select, .field textarea {
   font: inherit; font-size: 0.95rem; padding: 0.8rem 0.95rem; border-radius: 12px;
@@ -1496,3 +1496,9 @@ button.cx-quote { cursor: pointer; }
 }
 .update-later { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .admin-row-rec { color: var(--text); font-weight: 600; }
+
+.admin-when { display: flex; align-items: center; gap: 0.5rem; }
+.admin-when input { flex: 1; min-width: 0; color-scheme: dark; }
+.admin-when-hint { font-style: normal; font-size: 0.8rem; }
+.is-proposed { color: var(--gold); }
+.is-proposed em { font-style: normal; font-weight: 400; }

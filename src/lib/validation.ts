@@ -92,7 +92,8 @@ export const applicationCreateSchema = z
 export const applicationUpdateSchema = z
   .object({
     status: z.enum(STATUSES).optional(),
-    read: z.literal(true).optional() // mark as opened
+    read: z.literal(true).optional(), // mark as opened
+    recording_at: z.iso.datetime({ offset: true, message: "Not a valid date and time" }).nullable().optional() // null clears it
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, "Nothing to update");

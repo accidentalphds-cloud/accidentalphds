@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export const POST = route<Ctx>(async (req, ctx) => {
   const user = await requireHost(req);
   const { id } = await ctx.params;
-  await getApplicationFor(user, id);
+  const app = await getApplicationFor(user, id);
   const { proposed_at, note } = await readJson(req, proposalCreateSchema);
   const msg: MessageDoc = {
     _id: randomUUID(),
@@ -25,6 +25,12 @@ export const POST = route<Ctx>(async (req, ctx) => {
     proposal_status: "pending"
   };
   await col.messages().insertOne(msg);
+  // offering a recording date is an invitation
+  if (app.status !== "invited" && app.status !== "scheduled") {
+    await col.applications().updateOne({ _id: id }, { $set: { status: "invited" } });
+    await publish(`app:${id}`, { type: "status", status: "invited" });
+  }
+  await publish("hosts", { type: "proposal", application_id: id });
   const { _id, author_id, ...rest } = msg;
   void author_id;
   await publish(`app:${id}`, { type: "message", message: { id: _id, ...rest } });

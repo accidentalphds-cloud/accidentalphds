@@ -14,6 +14,13 @@ export const fmtMsgTime = (iso) => {
     : d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
 
+/** UTC date → value for a "datetime-local" input, in this device's time zone */
+export const toLocalInput = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
 export const myTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** Download an .ics calendar file for the recording */

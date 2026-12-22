@@ -10,7 +10,7 @@ import useConfirm from "../components/useConfirm.jsx";
 import Header from "../components/Header.jsx";
 // the Word-style editor is large, so it's only downloaded when the Questions tab is opened
 const QuestionsDoc = lazy(() => import("../questions/QuestionsDoc.jsx"));
-import { fmtWhen } from "../chat/time.js";
+import { fmtWhen, myTimeZone, toLocalInput } from "../chat/time.js";
 import CalendarMenu from "../chat/CalendarMenu.jsx";
 import { CloudRecordings, SavedRecordings } from "../call/SavedRecordings.jsx";
 import {
@@ -89,6 +89,7 @@ function Login({ onLogin }) {
 function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
   const [status, setStatus] = useState(app.status);
   const [notes, setNotes] = useState(app.host_notes || "");
+  const [when, setWhen] = useState(toLocalInput(app.recording_at)); // recording date, in this device's time zone
   const [message, setMessage] = useState(""); // goes to the guest's chat on save
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -108,12 +109,22 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
     setShowRawCv(false);
   }, [app.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dirty = status !== app.status || notes !== (app.host_notes || "") || message.trim() !== "";
+  // a date proposed in the chat, or another host, may change the status while this is open
+  useEffect(() => setStatus(app.status), [app.id, app.status]);
+
+  // the guest may accept a proposed date while this is open: show it, never save an old one over it
+  useEffect(() => setWhen(toLocalInput(app.recording_at)), [app.id, app.recording_at]);
+
+  const whenChanged = groupOf(status) === "invited" && when !== toLocalInput(app.recording_at);
+  const dirty = whenChanged || status !== app.status || notes !== (app.host_notes || "") || message.trim() !== "";
   const save = async () => {
     setSaving(true);
     setSaveError("");
     try {
-      if (status !== app.status) await onChange(app.id, { status });
+      const changes = {};
+      if (status !== app.status) changes.status = status;
+      if (whenChanged) changes.recording_at = when ? new Date(when).toISOString() : null;
+      if (Object.keys(changes).length) await onChange(app.id, changes);
       if (notes !== (app.host_notes || "")) await onSaveNotes(app.id, notes || null);
       if (message.trim()) {
         await sendMessage(app.id, message.trim());
@@ -227,6 +238,19 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
               {GROUPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
+          {groupOf(status) === "invited" && (
+            <div className="field">
+              <label htmlFor="rec-when">Recording date and time <em className="admin-muted">(your time zone: {myTimeZone()})</em></label>
+              <div className="admin-when">
+                <input id="rec-when" type="datetime-local" value={when} onChange={(e) => { setWhen(e.target.value); setSaved(false); }} />
+                {when && <button type="button" className="btn btn-ghost btn-xs" onClick={() => { setWhen(""); setSaved(false); }}>Clear</button>}
+              </div>
+              {app.proposed_at && (
+                <em className="admin-when-hint is-proposed">🕓 Proposed in chat: {fmtWhen(app.proposed_at)}, waiting for a reply. Saving a date here replaces it.</em>
+              )}
+              <em className="admin-muted admin-when-hint">{app.name.split(" ")[0]} will see the date you save as the confirmed recording, in their own time zone.</em>
+            </div>
+          )}
           <label className="field">
             <span>Message to {app.name.split(" ")[0]} <em className="admin-muted">(sent to their chat when you save)</em></span>
             <textarea rows={3} value={message} maxLength={4000} onChange={(e) => { setMessage(e.target.value); setSaved(false); }} placeholder="e.g. Great news, we'd love to have you on the show!" />
@@ -484,10 +508,12 @@ function Dashboard({ host, onSignOut }) {
                   <span className="admin-row-sub">{[a.role, a.institution].filter(Boolean).join(" · ") || a.email}</span>
                   {groupOf(a.status) !== "invited" ? (
                     <span className="admin-row-meta">Applied {fmtDate(a.created_at)}</span>
-                  ) : a.recording_at ? (
-                    <span className="admin-row-meta admin-row-rec">🎙 Recording: {fmtDateTime(a.recording_at)}</span>
                   ) : (
-                    <span className="admin-row-meta">🎙 Recording date not confirmed yet</span>
+                    <>
+                      {a.recording_at && <span className="admin-row-meta admin-row-rec">🎙 Recording: {fmtDateTime(a.recording_at)}</span>}
+                      {a.proposed_at && <span className="admin-row-meta admin-row-rec is-proposed">🕓 Proposed: {fmtDateTime(a.proposed_at)} <em>(waiting for reply)</em></span>}
+                      {!a.recording_at && !a.proposed_at && <span className="admin-row-meta">🎙 No recording date yet</span>}
+                    </>
                   )}
                   {a.topic && <span className="admin-row-topic"><b>Topic:</b> {a.topic}</span>}
                   {a.unread > 0 && (
