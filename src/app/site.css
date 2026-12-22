@@ -1423,3 +1423,34 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
 .cx.hc-name { height: auto; min-height: 0; display: grid; gap: 1rem; padding: 1.6rem; }
 .hc-names { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .admin-detail > .cx:not(.hc-name) { height: min(600px, calc(100dvh - 215px)); min-height: 360px; }
+
+/* ---------- Chat: reply and delete ---------- */
+.cx-acts { display: none; align-self: center; flex-shrink: 0; gap: 2px; }
+.cx-row.out .cx-acts { order: -1; }
+.cx-row.selected .cx-acts, .cx-row:focus-within .cx-acts { display: flex; }
+@media (hover: hover) { .cx-row:hover .cx-acts { display: flex; } }
+.cx-acts button {
+  width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--line); background: #222435; color: #cfcde0;
+}
+.cx-acts button:hover { color: #fff; border-color: var(--line-strong); }
+.cx-acts .del:hover { color: #ff9a9a; }
+.cx-acts svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.cx-quote {
+  display: grid; width: 100%; min-width: 0; margin: 0.15rem 0 0.35rem; padding: 0.3rem 0.6rem; text-align: left; font: inherit; font-size: 0.8rem; line-height: 1.35;
+  color: inherit; background: rgba(0,0,0,.22); border: 0; border-left: 3px solid var(--gold); border-radius: 6px;
+}
+button.cx-quote { cursor: pointer; }
+.cx-quote strong { font-size: 0.75rem; color: var(--gold); }
+.cx-row.out .cx-quote strong { color: #fff; }
+.cx-row.out .cx-quote { border-left-color: #fff; }
+.cx-quote span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; opacity: .85; overflow-wrap: anywhere; }
+.cx-replying { display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.7rem 0; }
+.cx-replying .cx-quote { flex: 1; margin: 0; background: rgba(255,255,255,.05); }
+.cx-deleted { font-style: italic; opacity: .75; }
+.cx-row.out .cx-bubble.deleted { background: #2a2c3d; }
+.cx-row.out.first .cx-bubble.deleted::before { background: #2a2c3d; }
+.cx-row.flash .cx-bubble { animation: cx-flash 1.4s ease-out; }
+@keyframes cx-flash { 0%, 40% { box-shadow: 0 0 0 3px var(--gold); } }
+/* iPhones zoom the page when a field under 16px is tapped */
+@media (pointer: coarse) { .cx-compose textarea, .cx-propose input { font-size: 16px; } }

@@ -101,7 +101,10 @@ export const notesSchema = z.object({ notes: z.string().max(10_000).nullable() }
 
 /* ---------- chat ---------- */
 export const messageCreateSchema = z
-  .object({ body: z.string().trim().min(1, "Message is empty").max(4000, "Message is too long (max 4000 characters)") })
+  .object({
+    body: z.string().trim().min(1, "Message is empty").max(4000, "Message is too long (max 4000 characters)"),
+    reply_to: z.string().min(1).max(64).nullish() // id of the message being answered
+  })
   .strict();
 
 export const hostMessageSchema = messageCreateSchema

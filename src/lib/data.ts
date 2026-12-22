@@ -58,6 +58,17 @@ export interface ApplicationDoc {
   guest_last_read_at: string | null;
 }
 
+/** The message being answered, as it was quoted (body is null once the original is deleted) */
+export interface ReplyRef {
+  id: string;
+  author_name: string;
+  body: string | null;
+}
+
+/** Quote for a reply; null when the original is missing or deleted */
+export const quoteOf = (m: { _id: string; author_name: string; body: string | null; deleted_at?: string | null } | null): ReplyRef | null =>
+  m && !m.deleted_at ? { id: m._id, author_name: m.author_name, body: (m.body || "").slice(0, 200) } : null;
+
 export interface MessageDoc {
   _id: string;
   application_id: string;
@@ -69,6 +80,8 @@ export interface MessageDoc {
   body: string | null;
   proposed_at: string | null;
   proposal_status: "pending" | "accepted" | "declined" | "withdrawn" | null;
+  reply_to?: ReplyRef | null;
+  deleted_at?: string | null; // text erased, a "deleted" note stays in the chat
 }
 
 export interface HostMessageDoc {
@@ -77,6 +90,8 @@ export interface HostMessageDoc {
   author_id: string;
   author_name: string; // typed by the host
   body: string;
+  reply_to?: ReplyRef | null;
+  deleted_at?: string | null;
 }
 
 export interface QuestionDoc {
@@ -171,7 +186,7 @@ export function assertHost(user: SessionUser) {
 export async function conversationMeta(appIds: string[], fromSender: "host" | "guest", lastReadKey: "host_last_read_at" | "guest_last_read_at", apps: ApplicationDoc[]) {
   if (!appIds.length) return new Map<string, { unread: number; last: unknown }>();
   const msgs = await col.messages()
-    .find({ application_id: { $in: appIds } }, { projection: { application_id: 1, sender: 1, created_at: 1, kind: 1, body: 1, author_name: 1 } })
+    .find({ application_id: { $in: appIds } }, { projection: { application_id: 1, sender: 1, created_at: 1, kind: 1, body: 1, author_name: 1, deleted_at: 1 } })
     .sort({ created_at: 1 })
     .toArray();
   const byApp = new Map(apps.map((a) => [a._id, a]));
@@ -180,9 +195,9 @@ export async function conversationMeta(appIds: string[], fromSender: "host" | "g
   for (const m of msgs) {
     const entry = meta.get(m.application_id)!;
     const since = byApp.get(m.application_id)?.[lastReadKey];
-    if (m.sender === fromSender && (!since || m.created_at > since)) entry.unread += 1;
+    if (m.sender === fromSender && !m.deleted_at && (!since || m.created_at > since)) entry.unread += 1;
     entry.last = {
-      body: m.kind === "proposal" ? "📅 Proposed a recording time" : (m.body || "").slice(0, 140),
+      body: m.deleted_at ? "Message deleted" : m.kind === "proposal" ? "📅 Proposed a recording time" : (m.body || "").slice(0, 140),
       sender: m.sender,
       author_name: m.author_name,
       created_at: m.created_at

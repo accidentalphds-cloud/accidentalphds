@@ -217,10 +217,14 @@ export async function listMessages(appId) {
   return messages;
 }
 
-export async function sendMessage(appId, body) {
+export async function sendMessage(appId, body, replyTo) {
   const text = body.trim();
   if (!text) return;
-  await api(`/api/applications/${appId}/messages`, { method: "POST", body: { body: text } });
+  await api(`/api/applications/${appId}/messages`, { method: "POST", body: { body: text, reply_to: replyTo || null } });
+}
+
+export async function deleteMessage(messageId) {
+  await api(`/api/messages/${messageId}`, { method: "DELETE" });
 }
 
 /** The hosts' private chat (the server refuses guests) */
@@ -229,8 +233,12 @@ export async function listHostMessages() {
   return messages;
 }
 
-export async function sendHostMessage(authorName, body) {
-  await api("/api/host-chat", { method: "POST", body: { author_name: authorName, body: body.trim() } });
+export async function sendHostMessage(authorName, body, replyTo) {
+  await api("/api/host-chat", { method: "POST", body: { author_name: authorName, body: body.trim(), reply_to: replyTo || null } });
+}
+
+export async function deleteHostMessage(messageId) {
+  await api(`/api/host-chat/${messageId}`, { method: "DELETE" });
 }
 
 export async function proposeDate(appId, isoDate, note) {

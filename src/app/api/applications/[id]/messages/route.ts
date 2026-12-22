@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { rateLimit, readJson, requireUser, route } from "@/lib/api";
-import { col, displayName, getApplicationFor, nowIso, type MessageDoc } from "@/lib/data";
+import { col, displayName, getApplicationFor, nowIso, quoteOf, type MessageDoc } from "@/lib/data";
 import { publish } from "@/lib/realtime";
 import { messageCreateSchema } from "@/lib/validation";
 
@@ -26,7 +26,9 @@ export const POST = route<Ctx>(async (req, ctx) => {
   const { id } = await ctx.params;
   await getApplicationFor(user, id);
   await rateLimit(`msg:${user.id}`, 20, 60);
-  const { body } = await readJson(req, messageCreateSchema);
+  const { body, reply_to } = await readJson(req, messageCreateSchema);
+  // only a text message from this same conversation can be quoted
+  const original = reply_to ? await col.messages().findOne({ _id: reply_to, application_id: id, kind: "text" }) : null;
   const msg: MessageDoc = {
     _id: randomUUID(),
     application_id: id,
@@ -37,7 +39,8 @@ export const POST = route<Ctx>(async (req, ctx) => {
     kind: "text",
     body,
     proposed_at: null,
-    proposal_status: null
+    proposal_status: null,
+    reply_to: quoteOf(original)
   };
   await col.messages().insertOne(msg);
   await publish(`app:${id}`, { type: "message", message: outMsg(msg) });

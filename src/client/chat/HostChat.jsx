@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { HOSTS } from "../data/siteData.js";
-import { listHostMessages, sendHostMessage } from "../admin/backend.js";
+import { deleteHostMessage, listHostMessages, sendHostMessage } from "../admin/backend.js";
 import ChatThread, { HostsAvatar } from "./ChatThread.jsx";
 
 /* Private chat between the hosts. Guests can't open it: the server refuses anyone who isn't a host. */
@@ -28,7 +28,7 @@ export function useHostChatUnread(open) {
         .then((msgs) => {
           const seen = read(SEEN_KEY);
           const me = read(NAME_KEY);
-          if (live) setCount(msgs.filter((m) => m.created_at > seen && !same(m.author_name, me)).length);
+          if (live) setCount(msgs.filter((m) => !m.deleted_at && m.created_at > seen && !same(m.author_name, me)).length);
         })
         .catch(() => {});
     check();
@@ -48,7 +48,8 @@ export default function HostChat() {
     isMine: (m) => same(m.author_name, name),
     me: name,
     list: listHostMessages,
-    send: (body) => sendHostMessage(name, body),
+    send: (body, replyTo) => sendHostMessage(name, body, replyTo),
+    remove: deleteHostMessage,
     seen: (msgs) => msgs.length && write(SEEN_KEY, msgs[msgs.length - 1].created_at),
     subscribe: onHostChat
   }), [name]);

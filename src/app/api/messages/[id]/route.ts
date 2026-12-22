@@ -1,5 +1,5 @@
 import { ApiError, notFound, readJson, requireUser, route } from "@/lib/api";
-import { col, getApplicationFor } from "@/lib/data";
+import { col, getApplicationFor, nowIso } from "@/lib/data";
 import { publish } from "@/lib/realtime";
 import { proposalActionSchema } from "@/lib/validation";
 
@@ -44,4 +44,22 @@ export const PATCH = route<Ctx>(async (req, ctx) => {
   }
   await publish(`app:${app._id}`, { type: "proposal", id, status: newStatus });
   return Response.json({ ok: true, status: newStatus });
+});
+
+/**
+ * Delete a text message for everyone. Guests can delete their own; hosts can delete anything the hosts wrote.
+ * The text is erased, also where it was quoted; a "deleted" note stays in the chat.
+ */
+export const DELETE = route<Ctx>(async (req, ctx) => {
+  const user = await requireUser(req);
+  const { id } = await ctx.params;
+  const msg = await col.messages().findOne({ _id: id });
+  if (!msg || msg.kind !== "text") throw notFound("Message not found");
+  const app = await getApplicationFor(user, msg.application_id);
+  if (msg.sender !== user.role) throw new ApiError(403, "You can only delete your own messages");
+  await col.messages().updateOne({ _id: id }, { $set: { body: null, deleted_at: nowIso(), reply_to: null } });
+  await col.messages().updateMany({ application_id: app._id, "reply_to.id": id }, { $set: { "reply_to.body": null } });
+  await publish(`app:${app._id}`, { type: "message-deleted", id });
+  await publish("hosts", { type: "message", application_id: app._id });
+  return Response.json({ ok: true });
 });

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HOSTS } from "../data/siteData.js";
+import useConfirm from "../components/useConfirm.jsx";
 import {
-  listMessages, markRead, proposeDate, respondToProposal, sendMessage, subscribe, withdrawProposal
+  deleteMessage, listMessages, markRead, proposeDate, respondToProposal, sendMessage, subscribe, withdrawProposal
 } from "../admin/backend.js";
 import { fmtWhen, myTimeZone } from "./time.js";
 
 /*
   Messenger-style conversation used by guests (role="guest") and hosts (role="host").
-  `room` swaps in another conversation (the hosts' private chat): { isMine, me, list, send, seen, subscribe }.
+  `room` swaps in another conversation (the hosts' private chat): { isMine, me, list, send, remove, seen, subscribe }.
   Messages are checked every few seconds; your own messages appear instantly while sending.
 */
 
@@ -169,10 +170,33 @@ export default function ChatThread({
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [panel, setPanel] = useState(null); // "emoji" | "propose" | null
+  const [replyTo, setReplyTo] = useState(null); // the message being answered
+  const [selected, setSelected] = useState(null); // tapped message, shows its reply/delete buttons
+  const [confirmDialog, ask] = useConfirm();
   const [newWhileUp, setNewWhileUp] = useState(0);
   const [atBottom, setAtBottom] = useState(true);
 
   const bodyRef = useRef(null);
+
+  // emoji / date panels and message buttons close when tapping anywhere else, or with Escape
+  useEffect(() => {
+    if (!panel && !selected) return;
+    const onDown = (e) => {
+      if (panel && !e.target.closest?.(".cx-popover, [data-panel-toggle]")) setPanel(null);
+      if (selected && !e.target.closest?.(`[data-msg="${selected}"]`)) setSelected(null);
+    };
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      setPanel(null);
+      setSelected(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [panel, selected]);
 
   // page and messages scroll as one: once the messages reach the top or bottom, the wheel moves the page
   useEffect(() => {
@@ -227,7 +251,7 @@ export default function ChatThread({
     const t = setInterval(() => document.visibilityState === "visible" && load(), POLL_MS); // backup
     // live updates: new messages / proposals right away; read receipts and accepted dates refresh the page around the chat
     const stop = roomRef.current ? roomRef.current.subscribe(load) : subscribe({ app: appId }, (ev) => {
-      if (ev.type === "message" || ev.type === "proposal" || ev.type === "resync") load();
+      if (ev.type === "message" || ev.type === "message-deleted" || ev.type === "proposal" || ev.type === "resync") load();
       if (ev.type === "read" || ev.type === "scheduled" || ev.type === "status" || ev.type === "resync") onChangedRef.current?.("changed");
     });
     const onVisible = () => document.visibilityState === "visible" && load();
@@ -240,7 +264,7 @@ export default function ChatThread({
 
   if (messages && unreadMarker.current === undefined) {
     const since = unreadFrom.current;
-    const unread = messages.filter((m) => !isMine(m) && (!since || m.created_at > since));
+    const unread = messages.filter((m) => !m.deleted_at && !isMine(m) && (!since || m.created_at > since));
     unreadMarker.current = unread.length ? { id: unread[0].id, count: unread.length } : null;
   }
 
@@ -314,7 +338,7 @@ export default function ChatThread({
 
   const deliver = async (tmp) => {
     try {
-      await (room ? room.send(tmp.body) : sendMessage(appId, tmp.body, role));
+      await (room ? room.send(tmp.body, tmp.reply_to?.id) : sendMessage(appId, tmp.body, tmp.reply_to?.id));
       await load();
       setPending((p) => p.filter((x) => x.id !== tmp.id));
     } catch (ex) {
@@ -327,9 +351,10 @@ export default function ChatThread({
     e?.preventDefault();
     const body = text.trim();
     if (!body) return;
-    const tmp = { id: `tmp-${Date.now()}`, body, created_at: new Date().toISOString(), sender: role, author_name: room?.me, kind: "text", pending: true };
+    const tmp = { id: `tmp-${Date.now()}`, body, created_at: new Date().toISOString(), sender: role, author_name: room?.me, kind: "text", reply_to: replyTo, pending: true };
     setPending((p) => [...p, tmp]);
     setText("");
+    setReplyTo(null);
     setPanel(null);
     inputRef.current?.focus();
     deliver(tmp);
@@ -350,6 +375,30 @@ export default function ChatThread({
     }
   };
 
+  /* ----- reply & delete ----- */
+  const authorOf = (m) => m.author_name || (m.sender === "host" ? "Host" : "Guest");
+  const startReply = (m) => {
+    setReplyTo({ id: m.id, author_name: authorOf(m), body: m.body || "" });
+    setSelected(null);
+    inputRef.current?.focus();
+  };
+  const remove = async (m) => {
+    setSelected(null);
+    const ok = await ask("It will be removed for everyone in this chat. This can't be undone.", { title: "Delete this message?", confirmLabel: "Delete", danger: true });
+    if (!ok) return;
+    setReplyTo((r) => (r?.id === m.id ? null : r));
+    act(() => (room ? room.remove(m.id) : deleteMessage(m.id)));
+  };
+  const showOriginal = (id) => {
+    const el = bodyRef.current?.querySelector(`[data-msg="${id}"]`);
+    if (!el) return;
+    const box = bodyRef.current;
+    box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3, behavior: "smooth" });
+    el.classList.remove("flash");
+    void el.offsetWidth; // restart the highlight
+    el.classList.add("flash");
+  };
+
   const insertEmoji = (emo) => {
     const el = inputRef.current;
     const start = el?.selectionStart ?? text.length;
@@ -366,6 +415,8 @@ export default function ChatThread({
 
   /* ----- render ----- */
   return (
+    <>
+    {confirmDialog}
     <div className="cx">
       <header className="cx-head">
         {avatar}
@@ -398,29 +449,53 @@ export default function ChatThread({
           const mine = isMine(m);
           const host = m.sender === "host" ? hostByName(m.author_name) : null;
           const showAuthor = it.groupStart && (!mine || role === "host");
+          const usable = !m.pending && !m.failed && !m.deleted_at;
           return (
-            <div key={it.key} className={`cx-row ${mine ? "out" : "in"} ${it.groupStart ? "first" : ""}`}>
+            <div key={it.key} data-msg={m.id} className={`cx-row ${mine ? "out" : "in"} ${it.groupStart ? "first" : ""} ${selected === m.id ? "selected" : ""}`}>
               {!mine && (
                 <div className="cx-row-avatar">
                   {it.groupStart && <Avatar name={m.author_name || "Guest"} photo={host?.photo} size={30} />}
                 </div>
               )}
-              <div className={`cx-bubble ${m.failed ? "failed" : ""}`}>
+              <div
+                className={`cx-bubble ${m.failed ? "failed" : ""} ${m.deleted_at ? "deleted" : ""}`}
+                onClick={(e) => usable && !e.target.closest("a, button") && !String(window.getSelection()) && setSelected((s) => (s === m.id ? null : m.id))}
+              >
                 {showAuthor && (
                   <span className="cx-author">
                     {mine && role === "host" && !room ? `${m.author_name || "Host"} (host)` : m.author_name || (m.sender === "host" ? "Host" : "Guest")}
                     {!mine && !room && m.sender === "host" && <em className="cx-host-tag">Host</em>}
                   </span>
                 )}
-                <span className="cx-text"><Linkified text={m.body || ""} /></span>
+                {m.reply_to && (
+                  <button type="button" className="cx-quote" onClick={() => showOriginal(m.reply_to.id)}>
+                    <strong>{m.reply_to.author_name}</strong>
+                    <span>{m.reply_to.body ?? "Deleted message"}</span>
+                  </button>
+                )}
+                {m.deleted_at
+                  ? <span className="cx-text cx-deleted">🚫 This message was deleted</span>
+                  : <span className="cx-text"><Linkified text={m.body || ""} /></span>}
                 <span className="cx-meta">
                   {timeOnly(m.created_at)}
-                  {mine && <Ticks state={tickState(m)} />}
+                  {mine && !m.deleted_at && <Ticks state={tickState(m)} />}
                 </span>
                 {m.failed && (
                   <button className="cx-retry" onClick={() => retry(m)}>Not sent. Tap to retry</button>
                 )}
               </div>
+              {usable && (
+                <span className="cx-acts">
+                  <button type="button" onClick={() => startReply(m)} aria-label="Reply" title="Reply">
+                    <svg viewBox="0 0 24 24"><path d="M10 7L4 12.5 10 18v-3.6c5 0 8 1.4 10 4.6-.5-5.500-4-8.600-10-8.900V7z" /></svg>
+                  </button>
+                  {mine && (
+                    <button type="button" className="del" onClick={() => remove(m)} aria-label="Delete" title="Delete">
+                      <svg viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10 10.500v5.500M14 10.500v5.500" /></svg>
+                    </button>
+                  )}
+                </span>
+              )}
             </div>
           );
         })}
@@ -447,12 +522,22 @@ export default function ChatThread({
           <ProposePopover onClose={() => setPanel(null)} onPropose={(iso, note) => act(() => proposeDate(appId, iso, note))} />
         )}
 
+        {replyTo && (
+          <div className="cx-replying">
+            <span className="cx-quote">
+              <strong>Replying to {replyTo.author_name}</strong>
+              <span>{replyTo.body}</span>
+            </span>
+            <button type="button" className="cx-icon-btn" onClick={() => setReplyTo(null)} aria-label="Cancel reply">✕</button>
+          </div>
+        )}
+
         <form className="cx-compose" onSubmit={send}>
-          <button type="button" className={`cx-icon-btn ${panel === "emoji" ? "active" : ""}`} onClick={() => setPanel(panel === "emoji" ? null : "emoji")} aria-label="Emoji">
+          <button type="button" className={`cx-icon-btn ${panel === "emoji" ? "active" : ""}`} data-panel-toggle onClick={() => setPanel(panel === "emoji" ? null : "emoji")} aria-label="Emoji">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="9" cy="10" r="1.2" fill="currentColor" /><circle cx="15" cy="10" r="1.2" fill="currentColor" /><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
           </button>
           {role === "host" && !room && (
-            <button type="button" className={`cx-icon-btn ${panel === "propose" ? "active" : ""}`} onClick={() => setPanel(panel === "propose" ? null : "propose")} aria-label="Propose a recording time" title="Propose a recording time">
+            <button type="button" className={`cx-icon-btn ${panel === "propose" ? "active" : ""}`} data-panel-toggle onClick={() => setPanel(panel === "propose" ? null : "propose")} aria-label="Propose a recording time" title="Propose a recording time">
               <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><path d="M12 13v4M10 15h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
             </button>
           )}
@@ -477,5 +562,6 @@ export default function ChatThread({
         </form>
       </div>
     </div>
+    </>
   );
 }
