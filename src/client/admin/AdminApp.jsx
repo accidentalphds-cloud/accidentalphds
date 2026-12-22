@@ -16,16 +16,14 @@ import {
   STATUSES, backendConfigured, currentHost, deleteApplication, listApplications, saveNotes, sendMessage, signIn, signOut, subscribe, updateApplication
 } from "./backend.js";
 
-const statusLabel = Object.fromEntries(STATUSES);
+/* The list shows three groups; the finer statuses are set in the Status tab */
+const GROUPS = [["open", "Not invited"], ["invited", "Invited"], ["declined", "Declined"]];
+const groupLabel = Object.fromEntries(GROUPS);
+const groupOf = (status) => (status === "invited" || status === "scheduled" ? "invited" : status === "declined" ? "declined" : "open");
+const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
 const fmtDateTime = (iso) =>
   new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-
-const fmtShort = (iso) => {
-  const d = new Date(iso);
-  return d.toDateString() === new Date().toDateString()
-    ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString([], { day: "numeric", month: "short" });
-};
 
 const safeUrl = (u) => {
   try {
@@ -352,8 +350,8 @@ function Dashboard({ host, onSignOut }) {
   }, [load]);
 
   const counts = useMemo(() => {
-    const c = { all: apps?.length || 0 };
-    for (const [s] of STATUSES) c[s] = (apps || []).filter((a) => a.status === s).length;
+    const c = {};
+    for (const [g] of GROUPS) c[g] = (apps || []).filter((a) => groupOf(a.status) === g).length;
     return c;
   }, [apps]);
 
@@ -362,7 +360,7 @@ function Dashboard({ host, onSignOut }) {
     const activity = (a) => (a.last?.created_at > a.created_at ? a.last.created_at : a.created_at);
     return [...(apps || [])].sort((x, y) => activity(y).localeCompare(activity(x))).filter(
       (a) =>
-        (filter === "all" || a.status === filter) &&
+        (filter === "all" || groupOf(a.status) === filter) &&
         (!q || [a.name, a.email, a.institution, a.field, a.topic, a.cv_text].some((v) => v && v.toLowerCase().includes(q)))
     );
   }, [apps, query, filter]);
@@ -422,8 +420,15 @@ function Dashboard({ host, onSignOut }) {
             <button className="admin-icon-btn" onClick={load} title="Refresh" aria-label="Refresh">↻</button>
           </div>
           <div className="admin-filters">
-            {[["all", "All"], ...STATUSES].map(([v, l]) => (
-              <button key={v} className={`chip ${filter === v ? "active" : ""}`} onClick={() => setFilter(v)}>
+            {GROUPS.map(([v, l]) => (
+              // tapping the chosen group again shows everyone
+              <button
+                key={v}
+                type="button"
+                className={`chip g-${v} ${filter === v ? "active" : ""}`}
+                aria-pressed={filter === v}
+                onClick={() => setFilter((f) => (f === v ? "all" : v))}
+              >
                 {l} <span className="admin-count">{counts[v] || 0}</span>
               </button>
             ))}
@@ -438,28 +443,19 @@ function Dashboard({ host, onSignOut }) {
           <ul>
             {shown.map((a) => (
               <li key={a.id}>
-                <button className={`admin-row ${a.id === selectedId ? "active" : ""} ${a.unread > 0 ? "has-unread" : ""}`} onClick={() => open(a)}>
+                <button className={`admin-row g-${groupOf(a.status)} ${a.id === selectedId ? "active" : ""} ${a.unread > 0 ? "has-unread" : ""}`} onClick={() => open(a)}>
                   <span className="admin-row-top">
                     <span className="admin-row-name">
                       {!a.read_at && <i className="admin-unread" title="Not opened yet" />}
                       {a.name}
                     </span>
-                    <span className={`admin-status s-${a.status}`}>{statusLabel[a.status] || a.status}</span>
+                    <span className="admin-group">{groupLabel[groupOf(a.status)]}</span>
                   </span>
                   <span className="admin-row-sub">{[a.role, a.institution].filter(Boolean).join(" · ") || a.email}</span>
-                  <span className="admin-row-meta">
-                    {fmtDateTime(a.created_at)}
-                    {a.cv_json || a.cv_text ? " · 📄 CV" : ""}
-                    {a.recording_at ? " · 🎙 date set" : ""}
-                  </span>
-                  {a.last && (
-                    <span className="admin-row-preview">
-                      <span className="txt">
-                        <b>{a.last.sender === "host" ? `${a.last.author_name || "Host"}: ` : "💬 "}</b>
-                        {a.last.body}
-                      </span>
-                      {a.unread > 0 ? <span className="unread-dot">{a.unread}</span> : <span className="admin-row-meta">{fmtShort(a.last.created_at)}</span>}
-                    </span>
+                  <span className="admin-row-meta">Applied {fmtDate(a.created_at)}</span>
+                  {a.topic && <span className="admin-row-topic"><b>Topic:</b> {a.topic}</span>}
+                  {a.unread > 0 && (
+                    <span className="admin-row-new">💬 {a.unread} new {a.unread === 1 ? "message" : "messages"}</span>
                   )}
                 </button>
               </li>

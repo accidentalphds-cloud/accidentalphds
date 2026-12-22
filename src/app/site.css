@@ -829,10 +829,6 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
 .cx-error-bar { padding: 0.4rem 1rem; background: rgba(255, 77, 77, .1); border-top: 1px solid rgba(255, 77, 77, .3); }
 
 /* ---------- host inbox list + detail tabs ---------- */
-.admin-row-preview { display: flex; justify-content: space-between; gap: 0.6rem; align-items: center; font-size: 0.82rem; color: var(--muted); }
-.admin-row-preview .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.admin-row-preview .txt b { color: var(--text); font-weight: 600; }
-.admin-row.has-unread .admin-row-preview .txt { color: var(--text); font-weight: 500; }
 .unread-dot {
   min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; flex-shrink: 0;
   display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 0.72rem; font-weight: 700;
@@ -1377,7 +1373,6 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
 /* admin list: long message previews must shorten with "…" instead of widening the cards */
 .admin-list ul { grid-template-columns: minmax(0, 1fr); }
 .admin-row { min-width: 0; grid-template-columns: minmax(0, 1fr); }
-.admin-row-preview .admin-row-meta, .admin-row-preview .unread-dot { flex-shrink: 0; white-space: nowrap; }
 
 /* ---------- Glass boxes ----------
    Content boxes are see-through, so the animated background shows behind them, softly blurred.
@@ -1391,3 +1386,27 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
 .date-block, .demo-note { background: rgba(255, 255, 255, 0.04); }
 .upcoming-item.is-next { background: var(--glass); border-color: rgba(255, 90, 60, .6); }
 .upcoming-item.is-next .date-block { background: var(--grad); }
+
+/* ---------- Admin list: one colour per group ---------- */
+.g-open { --g: 255, 198, 92; }
+.g-invited { --g: 45, 212, 191; }
+.g-declined { --g: 255, 107, 107; }
+.admin-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.admin-filters .chip { padding: 0.5rem 0.3rem; white-space: nowrap; color: rgb(var(--g)); border-color: rgba(var(--g), .4); }
+.admin-filters .chip:hover { color: rgb(var(--g)); border-color: rgb(var(--g)); }
+.admin-filters .chip.active { background: rgb(var(--g)); border-color: rgb(var(--g)); color: #0a0a0f; }
+.admin-row { background: rgba(var(--g), .06); border-color: rgba(var(--g), .25); border-left: 4px solid rgb(var(--g)); gap: 0.35rem; }
+.admin-row:hover { border-color: rgba(var(--g), .6); border-left-color: rgb(var(--g)); }
+.admin-row.active { background: rgba(var(--g), .14); border-color: rgb(var(--g)); }
+.admin-row-name { min-width: 0; overflow-wrap: anywhere; }
+.admin-row-meta { color: var(--muted); }
+.admin-row-topic {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  font-size: 0.84rem; line-height: 1.45; color: var(--text); overflow-wrap: anywhere;
+}
+.admin-row-topic b { color: rgb(var(--g)); font-weight: 600; }
+.admin-row-new { font-size: 0.78rem; font-weight: 600; color: var(--accent); }
+.admin-group {
+  flex-shrink: 0; white-space: nowrap; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase; color: rgb(var(--g)); background: rgba(var(--g), .14);
+}
