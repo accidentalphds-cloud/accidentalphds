@@ -39,7 +39,7 @@ export function useHostChatUnread(open) {
 }
 
 /** forward: a guest-chat message waiting to be sent here ({ id, guest_name, author_name, body }) */
-export default function HostChat({ forward, onForwardEnd }) {
+export default function HostChat({ switcher, forward, onForwardEnd }) {
   const [name, setName] = useState(() => read(NAME_KEY));
   const [draft, setDraft] = useState(() => read(NAME_KEY) || read("aphds-call-name"));
   const [editing, setEditing] = useState(!name);
@@ -68,6 +68,7 @@ export default function HostChat({ forward, onForwardEnd }) {
     };
     return (
       <form className="cx hc-name" onSubmit={start}>
+        {switcher}
         <h3>🔒 Hosts chat</h3>
         <p className="admin-muted">Only the hosts can read this chat. Guests never see it.</p>
         <label className="field">
@@ -95,6 +96,7 @@ export default function HostChat({ forward, onForwardEnd }) {
       title="Hosts chat"
       subtitle="🔒 Only hosts can see this"
       avatar={<HostsAvatar />}
+      switcher={switcher}
       actions={
         <button className="btn btn-ghost btn-xs" onClick={() => setEditing(true)} title="Change your name">✎ {name}</button>
       }

@@ -156,6 +156,22 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
     return () => cancelAnimationFrame(id);
   }, [tab, chatWith, app.id]);
 
+  // sits inside the chat's own header
+  const chatSwitch = (
+    <div className="hc-switch" role="group" aria-label="Who to chat with">
+      <button type="button" className={chatWith === "guest" ? "active" : ""} aria-pressed={chatWith === "guest"} title={`Chat with ${app.name}`} onClick={() => { setChatWith("guest"); setForward(null); }}>
+        <span className="hc-icon" aria-hidden="true">💬</span>
+        <span className="hc-label">{app.name.split(" ")[0]}</span>
+        {app.unread > 0 && chatWith !== "guest" && <span className="unread-dot">{app.unread}</span>}
+      </button>
+      <button type="button" className={chatWith === "hosts" ? "active" : ""} aria-pressed={chatWith === "hosts"} title="Private chat, only for hosts" onClick={() => setChatWith("hosts")}>
+        <span aria-hidden="true">🔒</span>
+        <span className="hc-label">Hosts</span>
+        {hostUnread > 0 && <span className="unread-dot">{hostUnread}</span>}
+      </button>
+    </div>
+  );
+
   const profile = app.profile_link && safeUrl(app.profile_link);
   const facts = [
     ["Current role", app.role],
@@ -283,20 +299,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
         </div>
       )}
 
-      {tab === "chat" && (
-        <div className="hc-switch" role="group" aria-label="Who to chat with">
-          <button type="button" className={chatWith === "guest" ? "active" : ""} aria-pressed={chatWith === "guest"} onClick={() => { setChatWith("guest"); setForward(null); }}>
-            💬 {app.name.split(" ")[0]} (guest)
-            {app.unread > 0 && chatWith !== "guest" && <span className="unread-dot">{app.unread}</span>}
-          </button>
-          <button type="button" className={chatWith === "hosts" ? "active" : ""} aria-pressed={chatWith === "hosts"} onClick={() => setChatWith("hosts")}>
-            🔒 Hosts only
-            {hostUnread > 0 && <span className="unread-dot">{hostUnread}</span>}
-          </button>
-        </div>
-      )}
-
-      {tab === "chat" && chatWith === "hosts" && <HostChat forward={forward} onForwardEnd={() => setForward(null)} />}
+      {tab === "chat" && chatWith === "hosts" && <HostChat switcher={chatSwitch} forward={forward} onForwardEnd={() => setForward(null)} />}
 
       {tab === "chat" && chatWith === "guest" && (
         <ChatThread
@@ -305,6 +308,7 @@ function Detail({ app, onChange, onSaveNotes, onDelete, onBack, onRefresh }) {
           title={app.name}
           subtitle={[app.role, app.institution].filter(Boolean).join(" · ") || app.email}
           avatar={<Avatar name={app.name} size={40} />}
+          switcher={chatSwitch}
           banner={app.recording_at ? (
             <>
               <RecordingWhen at={app.recording_at} />

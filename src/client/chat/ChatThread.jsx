@@ -169,7 +169,7 @@ const SWIPE_PX = 55;
 
 /* ================================================================ */
 export default function ChatThread({
-  appId, role, title, subtitle, avatar, actions, banner, otherLastReadAt, myLastReadAt, onChanged, emptyHint, room, onForward, forward, onForwardEnd
+  appId, role, title, subtitle, avatar, switcher, actions, banner, otherLastReadAt, myLastReadAt, onChanged, emptyHint, room, onForward, forward, onForwardEnd
 }) {
   const roomRef = useRef(room);
   roomRef.current = room;
@@ -532,12 +532,13 @@ export default function ChatThread({
       />
     )}
     <div className="cx">
-      <header className="cx-head">
+      <header className={`cx-head ${switcher ? "has-switch" : ""}`}>
         {avatar}
         <div className="cx-head-text">
           <strong>{title}</strong>
           {subtitle && <span>{subtitle}</span>}
         </div>
+        {switcher}
         {banner && <div className="cx-rec">{banner}</div>}
         {actions && <div className="cx-head-actions">{actions}</div>}
       </header>

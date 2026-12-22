@@ -1404,18 +1404,20 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
   letter-spacing: .05em; text-transform: uppercase; color: rgb(var(--g)); background: rgba(var(--g), .14);
 }
 
-/* ---------- Admin chat: guest / hosts-only switch ---------- */
-.hc-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; padding: 0.3rem; margin-bottom: -0.6rem; border: 1px solid var(--line); border-radius: 999px; background: var(--glass); }
+/* ---------- Admin chat: guest / hosts-only switch, inside the chat header ---------- */
+.hc-switch { display: flex; flex-shrink: 0; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(0,0,0,.25); }
 .hc-switch button {
-  display: flex; align-items: center; justify-content: center; gap: 0.45rem; min-width: 0; min-height: 40px; padding: 0.4rem 0.6rem;
-  border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 0.35rem; min-height: 32px; padding: 0 0.75rem; white-space: nowrap;
+  border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
 }
+.hc-switch .hc-label { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+.hc-switch .unread-dot { min-width: 18px; height: 18px; font-size: 0.66rem; }
 .hc-switch button:hover { color: var(--text); }
-.hc-switch button.active { background: rgba(255, 90, 60, .16); color: var(--text); }
-.hc-switch button.active:last-child { background: rgba(45, 212, 191, .16); color: var(--teal); }
+.hc-switch button.active { background: rgba(255, 90, 60, .22); color: var(--text); }
+.hc-switch button.active:last-child { background: rgba(45, 212, 191, .18); color: var(--teal); }
+.hc-name .hc-switch { justify-self: start; }
 .cx.hc-name { height: auto; min-height: 0; display: grid; gap: 1rem; padding: 1.6rem; }
 .hc-names { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.admin-detail > .cx:not(.hc-name) { height: min(600px, calc(100dvh - 215px)); min-height: 360px; }
 
 /* ---------- Chat: reply and delete ---------- */
 .cx-quote {
@@ -1526,3 +1528,17 @@ button.cx-quote { cursor: pointer; }
 .cx-day.passed { visibility: hidden; }
 .cx-bubble { display: flow-root; } /* keeps the time inside when it drops to its own line */
 .cx-bubble .cx-meta { margin-bottom: 0.15rem; }
+/* narrower admin: short recording date, so name, switch and date share one row */
+@media (max-width: 1320px) {
+  .has-switch .cx-rec-when > .full { display: none; }
+  .has-switch .cx-rec-when > .short { display: grid; }
+  .has-switch .cal-label { display: none; }
+}
+/* phones: the guest's full name is already above the tabs, so the switch takes its place */
+@media (max-width: 760px) {
+  .has-switch > .cx-avatar, .has-switch > .cx-avatar-stack, .has-switch > .cx-head-text { display: none; }
+  .has-switch { justify-content: space-between; }
+  .hc-switch { flex-shrink: 1; min-width: 0; }
+  .hc-switch button { padding: 0 0.6rem; min-width: 0; }
+  .hc-switch .hc-icon { display: none; }
+}
