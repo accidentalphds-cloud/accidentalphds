@@ -224,6 +224,17 @@ export const subscribeSchema = z
 export const unsubscribeSchema = z.object({ token: z.uuid() }).strict();
 export const removeSubscriberSchema = z.object({ email: z.string().max(254) }).strict();
 
+/* ---------- questions from listeners ---------- */
+export const askSchema = z
+  .object({
+    question: z.string().trim().min(10, "Please write a slightly longer question").max(1000, "Please keep your question under 1,000 characters"),
+    name: z.string().trim().max(60).default(""),
+    email: z.union([z.literal(""), z.string().trim().toLowerCase().max(254).pipe(z.email("Please enter a valid email address, or leave it empty"))], "Please enter a valid email address, or leave it empty").default(""),
+    website: z.string().max(500).optional() // hidden from people; only bots fill it in
+  })
+  .strict();
+export const askStatusSchema = z.object({ status: z.enum(["new", "planned", "answered"]) }).strict();
+
 /* ---------- publishing schedule (hosts) ---------- */
 const isoDay = z.iso.date("Please choose a date");
 export const scheduleSchema = z.union([

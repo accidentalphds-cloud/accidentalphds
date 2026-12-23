@@ -11,6 +11,7 @@ import UpcomingEpisodes from "./components/UpcomingEpisodes.jsx";
 import Insights from "./components/Insights.jsx";
 import Hosts from "./components/Hosts.jsx";
 import GuestForm from "./components/GuestForm.jsx";
+import AskHosts from "./components/AskHosts.jsx";
 import Newsletter from "./components/Newsletter.jsx";
 import StartHere from "./components/StartHere.jsx";
 import Footer from "./components/Footer.jsx";
@@ -42,7 +43,7 @@ export default function App({ articles = [], schedule = null }) {
         <UpcomingEpisodes episodes={upcoming} today={today} schedule={schedule} />
         <Insights episodes={released} articles={articles} />
         <Hosts />
-        <div className="container"><Newsletter /></div>
+        <div className="container"><AskHosts /><Newsletter /></div>
         <GuestForm />
       </main>
       <Footer />

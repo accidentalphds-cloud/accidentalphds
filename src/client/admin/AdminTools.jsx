@@ -5,14 +5,26 @@ import { nextRelease, scheduleText } from "../schedule.js";
 import { fmtLong, startOfToday } from "../utils.js";
 import { api } from "./backend.js";
 
-/* Admin → Articles, Newsletter and Schedule. (Applications live in AdminApp.jsx) */
-const SECTIONS = [["applications", "Applications"], ["articles", "Articles"], ["newsletter", "Newsletter"], ["schedule", "Schedule"]];
+/* Admin → Questions, Articles, Newsletter and Schedule. (Applications live in AdminApp.jsx) */
+const SECTIONS = [["applications", "Applications"], ["questions", "Questions"], ["articles", "Articles"], ["newsletter", "Newsletter"], ["schedule", "Schedule"]];
 const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
+const ASKED_EVENT = "aphds-asked-changed";
+
 export function AdminSections({ current, onPick }) {
+  const { data, load } = useLoad("/api/ask");
+  useEffect(() => {
+    window.addEventListener(ASKED_EVENT, load);
+    window.addEventListener("focus", load); // coming back to this tab
+    return () => {
+      window.removeEventListener(ASKED_EVENT, load);
+      window.removeEventListener("focus", load);
+    };
+  }, [load]);
+  const fresh = data?.questions.filter((q) => q.status === "new").length || 0;
   return (
     <div className="admin-sections" role="group" aria-label="Admin sections">
-      {SECTIONS.map(([v, l]) => <button key={v} type="button" aria-pressed={v === current} onClick={() => onPick(v)}>{l}</button>)}
+      {SECTIONS.map(([v, l]) => <button key={v} type="button" aria-pressed={v === current} onClick={() => onPick(v)}>{l}{v === "questions" && fresh > 0 && <b className="admin-new" aria-label={`${fresh} new`}>{fresh}</b>}</button>)}
     </div>
   );
 }
@@ -39,10 +51,62 @@ export default function AdminTools({ section, onSection, ask }) {
   return (
     <main className="tools">
       <AdminSections current={section} onPick={async (s) => { if (s !== section && await mayLeave()) onSection(s); }} />
+      {section === "questions" && <Asked ask={ask} />}
       {section === "articles" && <Articles ask={ask} setUnsaved={setUnsaved} mayLeave={mayLeave} />}
       {section === "newsletter" && <Subscribers ask={ask} />}
       {section === "schedule" && <SchedulePlan />}
     </main>
+  );
+}
+
+/* ---------------- questions from listeners ---------------- */
+const ASKED = [["new", "New"], ["planned", "For an episode"], ["answered", "Answered"]];
+
+function Asked({ ask }) {
+  const { data, error, load } = useLoad("/api/ask");
+  const [show, setShow] = useState("new");
+  const [failed, setFailed] = useState("");
+  const all = data?.questions || [];
+  const list = all.filter((q) => q.status === show);
+
+  const change = async (q, options) => {
+    setFailed("");
+    await api(`/api/ask/${q.id}`, options).catch((e) => setFailed(e.message));
+    await load();
+    window.dispatchEvent(new Event(ASKED_EVENT));
+  };
+  const remove = async (q) => {
+    if (await ask("This can't be undone.", { title: "Delete this question?", confirmLabel: "Delete", danger: true })) change(q, { method: "DELETE" });
+  };
+
+  return (
+    <>
+      <h1>Questions from listeners</h1>
+      <div className="filter-chips" role="group" aria-label="Show questions">
+        {ASKED.map(([v, l]) => (
+          <button key={v} type="button" className={`chip ${show === v ? "active" : ""}`} aria-pressed={show === v} onClick={() => setShow(v)}>
+            {l} {all.filter((q) => q.status === v).length}
+          </button>
+        ))}
+      </div>
+      {(error || failed) && <p className="form-error" role="alert">{error || failed}</p>}
+      {!data && !error && <p className="admin-muted">Loading…</p>}
+      {data && !list.length && <p className="admin-muted">{show === "new" ? "No new questions." : "Nothing here yet."}</p>}
+      <ul className="tools-list">
+        {list.map((q) => (
+          <li key={q.id} className="tools-card asked">
+            <p className="asked-text">{q.question}</p>
+            <p className="admin-muted">{q.name || "No name given"} · {day(q.created_at)}{q.email && <> · <a href={`mailto:${encodeURIComponent(q.email)}?subject=${encodeURIComponent("Your question to The Accidental PhDs")}`}>{q.email}</a></>}</p>
+            <div className="tools-actions">
+              {ASKED.filter(([v]) => v !== q.status).map(([v, l]) => (
+                <button key={v} className="btn btn-ghost btn-xs" onClick={() => change(q, { method: "PATCH", body: { status: v } })}>{v === "new" ? "Back to new" : l}</button>
+              ))}
+              <button className="btn btn-ghost btn-xs admin-danger push" onClick={() => remove(q)}>Delete</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

@@ -431,7 +431,8 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
   .hero-card { max-width: 560px; }
   .guest-intro { position: static; }
 }
-@media (max-width: 760px) {
+/* the menu needs about 900px for one line */
+@media (max-width: 900px) {
   .nav-toggle { display: block; }
   .nav {
     position: absolute; top: 70px; left: 0; right: 0; flex-direction: column; gap: 0;
@@ -441,6 +442,8 @@ legend small { font-family: var(--font-body); font-weight: 400; font-size: 0.8re
   .nav.open { display: flex; }
   .nav a { padding: 0.85rem 0; width: 100%; border-bottom: 1px solid var(--line); }
   .nav a.btn { margin-top: 0.9rem; border: 0; justify-content: center; }
+}
+@media (max-width: 760px) {
   .field-row { grid-template-columns: 1fr; }
   .upcoming-item { grid-template-columns: 76px 1fr; gap: 1rem; padding: 1.1rem; }
   .upcoming-item .countdown { grid-column: 1 / -1; justify-self: start; }
@@ -1706,7 +1709,7 @@ button.cx-quote { cursor: pointer; }
 .admin-sections button:hover { color: var(--text); }
 .admin-sections button[aria-pressed="true"] { background: rgba(255, 90, 60, .16); color: var(--text); }
 .tools { width: min(980px, 100%); margin: 0 auto; padding: 1.2rem 1.2rem 4rem; display: grid; gap: 1.2rem; align-content: start; grid-template-columns: minmax(0, 1fr); }
-.tools .admin-sections { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tools .admin-sections { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .tools h1 { font-size: 1.7rem; }
 .tools h2 { font-size: 1.15rem; }
 .tools-head { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem 1rem; flex-wrap: wrap; }
@@ -1765,3 +1768,25 @@ button.tools-row:hover { border-color: var(--accent); }
 /* first moment of the home page: one row of episodes, matching what the script will show */
 @media (max-width: 589px) { .episode-grid.is-first > :nth-child(n+2) { display: none; } }
 @media (min-width: 590px) and (max-width: 896px) { .episode-grid.is-first > :nth-child(n+3) { display: none; } }
+
+/* ---------- ask the hosts ---------- */
+.newsletter.ask { align-items: start; margin-bottom: 0; }
+.ask form { gap: 0.9rem; }
+.ask .btn { justify-self: start; }
+.ask-done { display: grid; gap: 1rem; justify-items: start; }
+.admin-new { display: inline-block; min-width: 1.3rem; margin-left: 0.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--accent); color: #0a0a0f; font-size: 0.74rem; line-height: 1.3rem; }
+.asked { gap: 0.6rem; }
+.asked-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.asked a { color: var(--text); overflow-wrap: anywhere; }
+.admin-list .admin-sections button:first-child { grid-column: 1 / -1; } /* five buttons in two columns */
+@media (max-width: 760px) {
+  .tools .admin-sections button:first-child { grid-column: 1 / -1; }
+  .ask .btn { justify-self: stretch; }
+}
+
+/* narrow laptops: keep the menu on one line */
+.nav a, .nav button { white-space: nowrap; }
+@media (min-width: 901px) and (max-width: 1040px) { .nav { gap: 1rem; font-size: 0.9rem; } }
+
+/* tablets: text above the form */
+@media (max-width: 900px) { .newsletter { grid-template-columns: minmax(0, 1fr); } }

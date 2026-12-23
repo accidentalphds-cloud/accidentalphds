@@ -7,7 +7,8 @@ const LINKS = [
   ["#latest", "Episodes"],
   ["#upcoming", "Upcoming"],
   ["/insights", "Insights"],
-  ["#hosts", "Hosts"]
+  ["#hosts", "Hosts"],
+  ["#ask", "Ask us"]
 ];
 
 /** `base` is "/" on pages other than the home page, so the section links lead back to it */

@@ -16,7 +16,7 @@ export default function PrivacyPage() {
     <main className="legal">
       <Link href="/" className="legal-back">← The Accidental PhDs</Link>
       <h1>Privacy</h1>
-      <p className="legal-date">Last updated: 22 December 2026</p>
+      <p className="legal-date">Last updated: 23 December 2026</p>
       <p>
         The Accidental PhDs is a podcast by three hosts: Basil, Alok and Kartik. This page explains what our website
         (accidentalphds.com) keeps about you, why, and how to have it deleted. Questions? Write to {mail}.
@@ -29,6 +29,13 @@ export default function PrivacyPage() {
       <p>
         We save your email address and the date you signed up, and use them only to send you new episodes and articles.
         Every newsletter has a link to unsubscribe, which deletes your address from our list. You can also write to {mail}.
+      </p>
+
+      <h2>If you send us a question</h2>
+      <p>
+        We save your question and the date, and your first name and email address if you give them. Only the hosts can see
+        them. We may read your question in an episode, with your first name if you gave it, but never your email address,
+        which we use only to reply to you. To have a question deleted, write to {mail}.
       </p>
 
       <h2>If you make an account or apply as a guest</h2>
