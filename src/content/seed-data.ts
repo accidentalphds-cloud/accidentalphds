@@ -7,19 +7,22 @@ export const HOSTS: Host[] = [
     name: "Basil Saleem K T", display_name: "Basil", order: 1,
     role: "PhD candidate, University of Chicago", location: "Chicago, USA",
     bio: "Studies cosmochemistry and the early solar system, analysing meteorites, micrometeorites and cosmic dust to understand how the solar system formed. His work uses refractory oxides such as corundum as direct archives of how active the early Sun was.",
-    photo: "/images/hosts/basil.jpg"
+    photo: "/images/hosts/basil.jpg",
+    interests: ["Cosmochemistry", "Early solar system", "Meteorites", "Micrometeorites", "Cosmic dust"]
   },
   {
     name: "Alok Ranjan Kerketta", display_name: "Alok", order: 2,
     role: "PhD candidate, Comenius University Bratislava", location: "Bratislava, Slovakia",
     bio: "Researches environmental nanotechnology: the green synthesis of metal and metal oxide nanomaterials that help plants cope with heavy metal and micro- and nanoplastic stress, reducing contaminant accumulation and improving plant health.",
-    photo: "/images/hosts/alok.jpg"
+    photo: "/images/hosts/alok.jpg",
+    interests: ["Environmental nanotechnology", "Green synthesis", "Heavy metal stress", "Micro- and nanoplastics", "Plant health"]
   },
   {
     name: "Kartik Sakkarwal", display_name: "Kartik", order: 3,
     role: "PhD candidate, University of Potsdam", location: "Potsdam, Germany",
     bio: "Doctoral researcher in a Marie Skłodowska-Curie Actions (MSCA) doctoral network, studying climate–tectonic interactions through big data analysis in the Earth sciences.",
-    photo: "/images/hosts/kartik.jpg"
+    photo: "/images/hosts/kartik.jpg",
+    interests: ["Climate–tectonic interactions", "Earth sciences", "Big data analysis"]
   }
 ];
 

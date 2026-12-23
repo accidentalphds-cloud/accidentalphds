@@ -25,7 +25,7 @@ export const viewport: Viewport = { themeColor: "#0a0a0f" };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const hosts = await getHosts(); // cached; used by chat, dashboard and call room
   return (
-    <html lang="en" className={`${inter.variable} ${grotesk.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${grotesk.variable}`}>
       <body>
         <ContentProvider hosts={hosts}>{children}</ContentProvider>
         <AppInstall />

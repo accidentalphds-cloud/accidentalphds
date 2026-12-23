@@ -1790,3 +1790,38 @@ button.tools-row:hover { border-color: var(--accent); }
 
 /* tablets: text above the form */
 @media (max-width: 900px) { .newsletter { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- calendar reminder ---------- */
+.calendar-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 1.1rem; margin-top: 0.4rem; color: var(--muted); font-size: 0.9rem; }
+.calendar-links a { display: inline-flex; align-items: center; min-height: 40px; color: var(--text); text-underline-offset: 3px; }
+
+/* ---------- host cards and pages ---------- */
+.host-card { position: relative; }
+.host-link { color: inherit; text-decoration: none; }
+.host-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; } /* the whole card is the link */
+.host-card:focus-within { border-color: var(--accent); }
+.host-more { display: inline-block; margin-top: 1rem; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+.profile-head { display: flex; align-items: center; gap: 1.2rem 2rem; margin: 1.2rem 0 2.2rem; }
+.profile-head img { width: 180px; height: 180px; flex-shrink: 0; border-radius: 50%; object-fit: cover; }
+.profile-head h1 { font-size: clamp(1.9rem, 5vw, 3rem); }
+.profile-head .host-role { font-size: 1.05rem; margin-top: 0.7rem; }
+.profile-head .host-location { margin: 0; font-size: 0.95rem; }
+.profile-links { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
+.profile-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); }
+.profile-body { max-width: 760px; display: grid; gap: 2rem; }
+.profile-body h2 { margin: 0 0 0.7rem; font-size: 1.5rem; }
+.profile-body p { font-size: 1.05rem; line-height: 1.7; }
+.profile-body p + p { margin-top: 0.9rem; }
+.profile-body section > ul:not(.profile-tags) { padding-left: 1.2rem; line-height: 1.8; }
+.profile-tags { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.1rem; }
+.profile-tags li { padding: 0.35rem 0.85rem; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--muted); font-size: 0.86rem; }
+.profile-videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 1.2rem; }
+.profile-videos a { display: grid; gap: 0.6rem; align-content: start; color: var(--text); text-decoration: none; }
+.profile-videos img { width: 100%; height: auto; border-radius: 14px; }
+.profile-videos a:hover strong { color: var(--accent); }
+.profile-ask { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 2.5rem 0 1rem; }
+@media (max-width: 560px) {
+  .profile-head { flex-direction: column; align-items: flex-start; }
+  .profile-head img { width: 130px; height: 130px; }
+  .profile-ask .btn { flex: 1 1 100%; justify-content: center; }
+}

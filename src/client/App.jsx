@@ -42,8 +42,9 @@ export default function App({ articles = [], schedule = null }) {
         <LatestEpisodes episodes={feed} />
         <UpcomingEpisodes episodes={upcoming} today={today} schedule={schedule} />
         <Insights episodes={released} articles={articles} />
+        <div className="container"><Newsletter /></div>
         <Hosts />
-        <div className="container"><AskHosts /><Newsletter /></div>
+        <div className="container"><AskHosts /></div>
         <GuestForm />
       </main>
       <Footer />

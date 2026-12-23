@@ -10,6 +10,7 @@ The podcast's website with its own backend. It has these parts:
   - edit the episode questions together with the hosts
 - **Insights (`/insights`):** searchable guides and takeaways. Hosts write, publish and take off articles in Admin → Articles; the first drafts are in `src/content/article-drafts.ts`.
 - **Ask the hosts:** listeners send questions without an account; hosts sort them in Admin → Questions (`listener_questions` collection).
+- **Host pages (`/hosts/basil` …):** text comes from `HOSTS` in `src/content/seed-data.ts`; add `background`, `journey` and `links` there.
 - **Newsletter:** sign-up form, list and download in Admin → Newsletter. The site does not send emails.
 - **Publishing schedule:** the first Sunday of every month (`DEFAULT_SCHEDULE` in `src/content/site.ts`) until a host changes or hides it in Admin → Schedule.
 - **Host dashboard (`/admin`):** every application with search, status, private notes, chat, date proposals, the questions document and the episode's recordings.

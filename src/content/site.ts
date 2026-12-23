@@ -91,4 +91,9 @@ export interface Host {
   bio: string;
   photo: string;
   order: number;
+  // shown on the host's own page, /hosts/<first name>; leave out what isn't known
+  interests?: string[];
+  background?: string[]; // degrees, newest first
+  journey?: string; // paragraphs separated by an empty line
+  links?: [label: string, url: string][]; // Google Scholar, LinkedIn …
 }

@@ -49,11 +49,17 @@ export const splitEpisodes = (episodes, today) => {
   };
 };
 
+/** Address of a host's page: /hosts/basil */
+export const hostSlug = (h) => h.display_name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+/** Date -> "2026-12-08" */
+export const isoDate = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+
 /** Badge text: custom label (e.g. "Meet the Minds · Ep 1") or "Ep 3" */
 export const epLabel = (ep) => ep.label || `Ep ${ep.number}`;
 
 /** "Title| Name #phd #isro" -> "Title | Name" */
-const cleanTitle = (t) =>
+export const cleanTitle = (t) =>
   t.replace(/#[\p{L}\p{N}_]+/gu, "").replace(/\s*\|\s*/g, " | ").replace(/\s{2,}/g, " ").replace(/[\s|]+$/, "").trim();
 
 /**

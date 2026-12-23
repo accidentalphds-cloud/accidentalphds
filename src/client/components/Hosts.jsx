@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { HOSTS } from "../data/siteData.js";
+import { hostSlug } from "../utils.js";
 
 const HOST_COLORS = [
   "linear-gradient(135deg,#ff5a3c,#ff3d7f)",
@@ -30,10 +32,11 @@ export default function Hosts() {
               <div className="avatar" style={{ background: HOST_COLORS[i % HOST_COLORS.length] }}>
                 {h.photo ? <img src={h.photo} alt={h.name} loading="lazy" /> : initials(h.name)}
               </div>
-              <h3>{h.name}</h3>
+              <h3><Link href={`/hosts/${hostSlug(h)}`} className="host-link">{h.name}</Link></h3>
               <div className="host-role">{h.role}</div>
               {h.location && <div className="host-location">📍 {h.location}</div>}
               <p className="bio">{h.bio}</p>
+              <span className="host-more" aria-hidden="true">View profile →</span>
             </article>
           ))}
         </div>

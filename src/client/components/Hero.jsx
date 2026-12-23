@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { HOSTS, SITE_CONFIG } from "../data/siteData.js";
 import { fmtLong, watchUrl } from "../utils.js";
 import Thumb from "./Thumb.jsx";
@@ -17,9 +18,9 @@ export default function Hero({ latest, releasedCount, nextDate }) {
             <a href="#latest" className="btn btn-primary">
               ▶ Watch the latest episode
             </a>
-            <a href="#guest" className="btn btn-ghost">
-              Apply to be a guest
-            </a>
+            <Link href="/insights" className="btn btn-ghost">
+              Explore PhD advice
+            </Link>
           </div>
           <div className="hero-stats">
             <div>
